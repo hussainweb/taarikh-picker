@@ -47,6 +47,9 @@ export default defineConfig({
     ],
   },
   lint: {
+    options: {
+      typeAware: true,
+    },
     ignorePatterns: ["dist/**", "packages/*/dist/**", ".beads/**", ".agents/**", ".serena/**"],
   },
 });
