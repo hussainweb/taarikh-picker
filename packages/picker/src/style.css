@@ -20,33 +20,52 @@
   --tp-dialog-width: min(92vw, 350px);
 }
 
-/* Trigger button adjacent to the input */
-.tp-btn-trigger.tp-btn-trigger {
+/* Shared button reset (preserves (0, 2, 0) specificity isolation) */
+.tp-btn-trigger.tp-btn-trigger,
+.tp-dialog .tp-btn-prev,
+.tp-dialog .tp-btn-next,
+:is(.tp-dialog, .tp-grid-table) .tp-day-btn,
+.tp-dialog .tp-btn-today,
+.tp-dialog .tp-btn-clear,
+.tp-dialog .tp-btn-close {
   appearance: none;
   -webkit-appearance: none;
   box-sizing: border-box;
-  color-scheme: light dark;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-inline-size: var(--tp-target-size);
   min-block-size: var(--tp-target-size);
-  padding: 4px 8px;
   margin: 0;
-  margin-inline-start: 4px;
-  background: var(--tp-btn-bg);
-  color: var(--tp-btn-text);
-  border: var(--tp-border);
   border-radius: var(--tp-radius);
   box-shadow: none;
   cursor: pointer;
   font-family: var(--tp-font-family);
-  font-size: var(--tp-font-size);
   font-weight: 400;
   line-height: 1;
   text-transform: none;
   text-decoration: none;
   letter-spacing: normal;
+}
+
+.tp-btn-trigger.tp-btn-trigger,
+.tp-dialog .tp-btn-prev,
+.tp-dialog .tp-btn-next,
+.tp-dialog .tp-btn-today,
+.tp-dialog .tp-btn-clear,
+.tp-dialog .tp-btn-close {
+  background: var(--tp-btn-bg);
+  color: var(--tp-btn-text);
+  border: var(--tp-border);
+  font-size: var(--tp-font-size);
+  transition: background-color 150ms ease;
+}
+
+/* Trigger button adjacent to the input */
+.tp-btn-trigger.tp-btn-trigger {
+  color-scheme: light dark;
+  padding: 4px 8px;
+  margin-inline-start: 4px;
   vertical-align: middle;
   transition:
     background-color 150ms ease,
@@ -169,7 +188,7 @@
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
@@ -213,31 +232,9 @@
 
 .tp-dialog .tp-btn-prev,
 .tp-dialog .tp-btn-next {
-  appearance: none;
-  -webkit-appearance: none;
   flex: 0 0 auto;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: var(--tp-target-size);
-  min-block-size: var(--tp-target-size);
   padding: 4px 8px;
-  margin: 0;
-  background: var(--tp-btn-bg);
-  color: var(--tp-btn-text);
-  border: var(--tp-border);
-  border-radius: var(--tp-radius);
-  box-shadow: none;
-  cursor: pointer;
-  font-family: var(--tp-font-family);
   font-size: 1.125rem;
-  font-weight: 400;
-  line-height: 1;
-  text-transform: none;
-  text-decoration: none;
-  letter-spacing: normal;
-  transition: background-color 150ms ease;
 }
 
 .tp-dialog .tp-btn-prev:hover:where(:not(:disabled)),
@@ -393,31 +390,13 @@
 }
 
 :is(.tp-dialog, .tp-grid-table) .tp-day-btn {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   inline-size: 100%;
-  min-inline-size: var(--tp-target-size);
-  min-block-size: var(--tp-target-size);
   aspect-ratio: 1;
   padding: 0;
-  margin: 0;
   background: transparent;
   color: var(--tp-text);
   border: 1px solid transparent;
-  border-radius: var(--tp-radius);
-  box-shadow: none;
-  cursor: pointer;
-  font-family: var(--tp-font-family);
   font-size: 0.875rem;
-  font-weight: 400;
-  line-height: 1;
-  text-transform: none;
-  text-decoration: none;
-  letter-spacing: normal;
-  appearance: none;
-  -webkit-appearance: none;
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
@@ -491,30 +470,7 @@
 .tp-dialog .tp-btn-today,
 .tp-dialog .tp-btn-clear,
 .tp-dialog .tp-btn-close {
-  appearance: none;
-  -webkit-appearance: none;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: var(--tp-target-size);
-  min-block-size: var(--tp-target-size);
   padding: 5px 12px;
-  margin: 0;
-  background: var(--tp-btn-bg);
-  color: var(--tp-btn-text);
-  border: var(--tp-border);
-  border-radius: var(--tp-radius);
-  box-shadow: none;
-  cursor: pointer;
-  font-family: var(--tp-font-family);
-  font-size: var(--tp-font-size);
-  font-weight: 400;
-  line-height: 1;
-  text-transform: none;
-  text-decoration: none;
-  letter-spacing: normal;
-  transition: background-color 150ms ease;
 }
 
 .tp-dialog .tp-btn-today:hover:where(:not(:disabled)),
