@@ -303,6 +303,9 @@ export class DialogShell {
   private syncFromInputValue(): void {
     const raw = this.input.value.trim();
     if (!raw) {
+      if (this.selectedDate) {
+        this.setSelectedDate(undefined);
+      }
       return;
     }
     const parsed = parseValue(raw, this.valuePattern, this.engine, this.labels.months);

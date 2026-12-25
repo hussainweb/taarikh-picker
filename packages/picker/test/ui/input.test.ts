@@ -64,6 +64,29 @@ describe("Input binding, typed validation, and events (tp-il8.3.3)", () => {
       shell.close();
     });
 
+    it("clears stale selectedDate and grid highlight on open() when input is emptied externally", () => {
+      input.value = "1445-09-15";
+      const shell = new DialogShell(input);
+      const gridTable = shell.getGrid().getElement();
+
+      // Open once and confirm initial date is selected and highlighted
+      shell.open();
+      expect(shell.getSelectedDate()).toEqual({ year: 1445, month: 9, day: 15 });
+      expect(gridTable.querySelector('[aria-selected="true"]')).not.toBeNull();
+      expect(gridTable.querySelector('.tp-day-btn[data-selected="true"]')).not.toBeNull();
+      shell.close();
+
+      // External script empties input value without dispatching a change event
+      input.value = "";
+      shell.open();
+
+      expect(shell.getSelectedDate()).toBeUndefined();
+      expect(shell.getDate()).toBeNull();
+      expect(gridTable.querySelector('[aria-selected="true"]')).toBeNull();
+      expect(gridTable.querySelector('.tp-day-btn[data-selected="true"]')).toBeNull();
+      shell.close();
+    });
+
     it("defaults to today or initialDate when input.value is empty", () => {
       input.value = "";
       const customInitial: PlainDate = { year: 1448, month: 4, day: 1 };
