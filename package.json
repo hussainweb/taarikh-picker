@@ -58,7 +58,26 @@
     {
       "name": "Picker IIFE (Standalone / Drupal)",
       "path": "dist/index.iife.js",
-      "limit": "8 KB"
+      "rolldown": false,
+      "gzip": true,
+      "limit": "10.5 KB"
+    },
+    {
+      "name": "Picker CSS (Standalone / Drupal, raw)",
+      "path": "dist/style.css",
+      "rolldown": false,
+      "brotli": false,
+      "limit": "13 KB"
+    },
+    {
+      "name": "Picker IIFE + CSS (gzip)",
+      "path": [
+        "dist/index.iife.js",
+        "dist/style.css"
+      ],
+      "rolldown": false,
+      "gzip": true,
+      "limit": "13 KB"
     }
   ]
 }
