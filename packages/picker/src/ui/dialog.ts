@@ -326,6 +326,7 @@ export class DialogShell {
       return;
     }
     this.destroyed = true;
+    this.abortController.abort();
 
     if (this.isOpen()) {
       try {
@@ -336,7 +337,6 @@ export class DialogShell {
     }
 
     this.grid.destroy();
-    this.abortController.abort();
     this.elements.trigger.remove();
     this.elements.dialog.remove();
 
@@ -458,7 +458,10 @@ export class DialogShell {
 
     // Native Esc or dialog close
     on(dialog, "close", () => {
-      trigger.setAttribute("aria-expanded", "false");
+      if (!this.isOpen() && trigger.getAttribute("aria-expanded") === "true") {
+        trigger.setAttribute("aria-expanded", "false");
+        trigger.focus();
+      }
       this.options.onClose?.();
     });
 

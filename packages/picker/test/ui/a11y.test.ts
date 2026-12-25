@@ -110,6 +110,7 @@ describe("Browser interaction and accessibility test suite (tp-il8.3.8)", () => 
       await vi.waitFor(() => {
         expect(elements.trigger.getAttribute("aria-expanded")).toBe("false");
       });
+      expect(document.activeElement).toBe(elements.trigger);
 
       picker.destroy();
     });

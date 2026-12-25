@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import "../../src/style.css";
 import { DialogShell } from "../../src/ui/dialog.js";
 import { createPicker, TaarikhPicker } from "../../src/index.js";
@@ -106,6 +107,107 @@ describe("DialogShell - WAI-ARIA APG Date Picker Dialog", () => {
     await vi.waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("restores focus to trigger when programmatic open() is dismissed via Escape key", async () => {
+    const onClose = vi.fn();
+    const shell = new DialogShell(input, { onClose });
+    const elements = shell.getElements();
+
+    // Focus something other than trigger before programmatic open()
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    shell.open();
+    expect(shell.isOpen()).toBe(true);
+    expect(elements.trigger.getAttribute("aria-expanded")).toBe("true");
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(shell.isOpen()).toBe(false);
+    await vi.waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(elements.trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(elements.trigger);
+  });
+
+  it("restores focus to trigger on native dialog.close() after programmatic open()", async () => {
+    const onClose = vi.fn();
+    const shell = new DialogShell(input, { onClose });
+    const elements = shell.getElements();
+
+    input.focus();
+    shell.open();
+    expect(shell.isOpen()).toBe(true);
+
+    // Simulates native closedby="any" light-dismiss closing the <dialog> directly
+    elements.dialog.close();
+    expect(shell.isOpen()).toBe(false);
+
+    await vi.waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(elements.trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(elements.trigger);
+  });
+
+  it("restores focus to trigger only once when close() emits the async close event", async () => {
+    const onClose = vi.fn();
+    const shell = new DialogShell(input, { onClose });
+    const elements = shell.getElements();
+    const focusSpy = vi.spyOn(elements.trigger, "focus");
+
+    shell.open();
+    shell.close();
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+
+    // Move focus away before the queued native 'close' event fires
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    await vi.waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("does not clobber aria-expanded or focus if reopened before queued close event fires", async () => {
+    const onClose = vi.fn();
+    const shell = new DialogShell(input, { onClose });
+    const elements = shell.getElements();
+
+    shell.open();
+    shell.close();
+    shell.open();
+
+    await vi.waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(shell.isOpen()).toBe(true);
+    expect(elements.trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(elements.dialog.contains(document.activeElement)).toBe(true);
+
+    shell.close();
+  });
+
+  it("does not focus trigger when destroy() is called while dialog is open", async () => {
+    const onClose = vi.fn();
+    const shell = new DialogShell(input, { onClose });
+    const elements = shell.getElements();
+    const focusSpy = vi.spyOn(elements.trigger, "focus");
+
+    input.focus();
+    shell.open();
+    expect(shell.isOpen()).toBe(true);
+
+    shell.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(focusSpy).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(elements.trigger);
   });
 
   it("opens with showModal() on trigger click and closes on subsequent click", async () => {
