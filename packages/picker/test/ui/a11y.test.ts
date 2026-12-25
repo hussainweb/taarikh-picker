@@ -113,6 +113,35 @@ describe("Browser interaction and accessibility test suite (tp-il8.3.8)", () => 
 
       picker.destroy();
     });
+
+    it("places Close button last in footer tab order and returns focus to trigger when activated", () => {
+      const picker = createPicker(input, {
+        initialDate: { year: 1445, month: 9, day: 1 },
+      });
+      const elements = picker.getElements()!;
+      picker.open();
+
+      const focusable = Array.from(
+        elements.dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]):not([tabindex="-1"]), select:not([disabled])',
+        ),
+      );
+      expect(focusable.slice(-3)).toEqual([
+        elements.btnToday,
+        elements.btnClear,
+        elements.btnClose,
+      ]);
+
+      elements.btnClose!.focus();
+      expect(document.activeElement).toBe(elements.btnClose);
+      elements.btnClose!.click();
+
+      expect(picker.isOpen()).toBe(false);
+      expect(elements.trigger.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(elements.trigger);
+
+      picker.destroy();
+    });
   });
 
   describe("Keyboard navigation in LTR and RTL", () => {

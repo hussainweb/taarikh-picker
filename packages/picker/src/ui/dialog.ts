@@ -15,6 +15,28 @@ import { CALENDAR_SVG_ICON, DEFAULT_LABELS, nextUniqueId } from "./dom.js";
 import { MonthGrid } from "./grid.js";
 import type { DialogElements, DialogShellOptions, ResolvedPickerLabels } from "./types.js";
 
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  attrs?: Record<string, string>,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  for (const k in attrs) {
+    node.setAttribute(k, attrs[k]!);
+  }
+  return node;
+}
+
+function makeButton(className: string, text?: string, ariaLabel?: string): HTMLButtonElement {
+  const btn = el("button", className, ariaLabel ? { "aria-label": ariaLabel } : undefined);
+  btn.type = "button";
+  if (text) {
+    btn.textContent = text;
+  }
+  return btn;
+}
+
 /**
  * Accessible calendar dialog shell implementing WAI-ARIA APG Date Picker Dialog.
  *
@@ -24,7 +46,7 @@ import type { DialogElements, DialogShellOptions, ResolvedPickerLabels } from ".
  * - CSS Anchor Positioning relative to the input with centered fallback.
  * - Header with previous/next month buttons, month/year selects, and polite live region.
  * - Month grid (<table role="grid">) with roving tabindex and APG keyboard navigation.
- * - Footer with Today and Clear buttons.
+ * - Footer with Today, Clear, and Close buttons.
  * - Complete, idempotent destroy() method unbinding listeners and removing DOM nodes.
  */
 export class DialogShell {
@@ -49,35 +71,27 @@ export class DialogShell {
     this.engine = this.options.calendarEngine ?? fatimidAstronomicalCalendar;
     this.valuePattern = this.options.valuePattern ?? "YYYY-MM-DD";
 
-    const isRtl =
-      this.options.isRtl ??
-      (this.options.dir === "rtl" ? true : this.options.dir === "ltr" ? false : false);
+    const isRtl = this.options.isRtl ?? this.options.dir === "rtl";
+    const optLabels = this.options.labels;
 
     this.labels = {
       chooseDate:
-        this.options.labels?.chooseDate ??
-        this.options.labels?.trigger ??
-        this.options.labels?.open ??
-        DEFAULT_LABELS.chooseDate,
-      previousMonth:
-        this.options.labels?.previousMonth ??
-        this.options.labels?.prev ??
-        DEFAULT_LABELS.previousMonth,
-      prev: this.options.labels?.prev ?? (isRtl ? "›" : DEFAULT_LABELS.prev),
-      nextMonth:
-        this.options.labels?.nextMonth ?? this.options.labels?.next ?? DEFAULT_LABELS.nextMonth,
-      next: this.options.labels?.next ?? (isRtl ? "‹" : DEFAULT_LABELS.next),
-      monthSelect: this.options.labels?.monthSelect ?? DEFAULT_LABELS.monthSelect,
-      yearSelect: this.options.labels?.yearSelect ?? DEFAULT_LABELS.yearSelect,
-      today: this.options.labels?.today ?? DEFAULT_LABELS.today,
-      clear: this.options.labels?.clear ?? DEFAULT_LABELS.clear,
-      close: this.options.labels?.close ?? DEFAULT_LABELS.close,
-      dialogTitle: this.options.labels?.dialogTitle ?? DEFAULT_LABELS.dialogTitle,
-      months: this.options.labels?.months ?? DEFAULT_LABELS.months,
-      weekdays: this.options.labels?.weekdays,
-      invalidDate: this.options.labels?.invalidDate ?? DEFAULT_LABELS.invalidDate,
-      outOfRange: this.options.labels?.outOfRange ?? DEFAULT_LABELS.outOfRange,
-      liveRegion: this.options.labels?.liveRegion,
+        optLabels?.chooseDate ?? optLabels?.trigger ?? optLabels?.open ?? DEFAULT_LABELS.chooseDate,
+      previousMonth: optLabels?.previousMonth ?? optLabels?.prev ?? DEFAULT_LABELS.previousMonth,
+      prev: optLabels?.prev ?? (isRtl ? "›" : DEFAULT_LABELS.prev),
+      nextMonth: optLabels?.nextMonth ?? optLabels?.next ?? DEFAULT_LABELS.nextMonth,
+      next: optLabels?.next ?? (isRtl ? "‹" : DEFAULT_LABELS.next),
+      monthSelect: optLabels?.monthSelect ?? DEFAULT_LABELS.monthSelect,
+      yearSelect: optLabels?.yearSelect ?? DEFAULT_LABELS.yearSelect,
+      today: optLabels?.today ?? DEFAULT_LABELS.today,
+      clear: optLabels?.clear ?? DEFAULT_LABELS.clear,
+      close: optLabels?.close ?? DEFAULT_LABELS.close,
+      dialogTitle: optLabels?.dialogTitle ?? DEFAULT_LABELS.dialogTitle,
+      months: optLabels?.months ?? DEFAULT_LABELS.months,
+      weekdays: optLabels?.weekdays,
+      invalidDate: optLabels?.invalidDate ?? DEFAULT_LABELS.invalidDate,
+      outOfRange: optLabels?.outOfRange ?? DEFAULT_LABELS.outOfRange,
+      liveRegion: optLabels?.liveRegion,
     };
 
     // Determine initial date & validity from input.value or options
@@ -107,85 +121,48 @@ export class DialogShell {
     input.style.setProperty("anchor-name", anchorName);
 
     // Sibling trigger button
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "tp-btn-trigger";
+    const trigger = makeButton("tp-btn-trigger", undefined, this.labels.chooseDate);
     trigger.setAttribute("aria-haspopup", "dialog");
     trigger.setAttribute("aria-expanded", "false");
     trigger.setAttribute("aria-controls", dialogId);
-    trigger.setAttribute("aria-label", this.labels.chooseDate);
     trigger.title = this.labels.chooseDate;
     trigger.innerHTML = `<span class="tp-icon-wrapper" aria-hidden="true">${CALENDAR_SVG_ICON}</span>`;
 
     // Native <dialog> element
-    const dialog = document.createElement("dialog");
-    dialog.className = "tp-dialog";
-    dialog.id = dialogId;
-    dialog.setAttribute("aria-labelledby", titleId);
-    dialog.setAttribute("closedby", "any");
+    const dialog = el("dialog", "tp-dialog", {
+      id: dialogId,
+      "aria-labelledby": titleId,
+      closedby: "any",
+    });
     dialog.style.setProperty("position-anchor", anchorName);
     if (isRtl) {
       dialog.setAttribute("dir", "rtl");
     }
 
     // Dialog title (accessible label for aria-labelledby)
-    const title = document.createElement("h2");
-    title.id = titleId;
-    title.className = "tp-dialog-title tp-visually-hidden";
+    const title = el("h2", "tp-dialog-title tp-visually-hidden", { id: titleId });
     title.textContent = this.labels.dialogTitle;
-    dialog.appendChild(title);
 
     // Header container
-    const header = document.createElement("header");
-    header.className = "tp-dialog-header";
-
-    const nav = document.createElement("div");
-    nav.className = "tp-header-nav";
-
-    const btnPrev = document.createElement("button");
-    btnPrev.type = "button";
-    btnPrev.className = "tp-btn-prev";
-    btnPrev.setAttribute("aria-label", this.labels.previousMonth);
-    btnPrev.textContent = this.labels.prev;
-
-    const selectors = document.createElement("div");
-    selectors.className = "tp-header-selectors";
-
-    const selectMonth = document.createElement("select");
-    selectMonth.className = "tp-select-month";
-    selectMonth.setAttribute("aria-label", this.labels.monthSelect);
-
-    const selectYear = document.createElement("select");
-    selectYear.className = "tp-select-year";
-    selectYear.setAttribute("aria-label", this.labels.yearSelect);
-
-    selectors.appendChild(selectMonth);
-    selectors.appendChild(selectYear);
-
-    const btnNext = document.createElement("button");
-    btnNext.type = "button";
-    btnNext.className = "tp-btn-next";
-    btnNext.setAttribute("aria-label", this.labels.nextMonth);
-    btnNext.textContent = this.labels.next;
-
-    nav.appendChild(btnPrev);
-    nav.appendChild(selectors);
-    nav.appendChild(btnNext);
-    header.appendChild(nav);
+    const header = el("header", "tp-dialog-header");
+    const nav = el("div", "tp-header-nav");
+    const btnPrev = makeButton("tp-btn-prev", this.labels.prev, this.labels.previousMonth);
+    const selectors = el("div", "tp-header-selectors");
+    const selectMonth = el("select", "tp-select-month", { "aria-label": this.labels.monthSelect });
+    const selectYear = el("select", "tp-select-year", { "aria-label": this.labels.yearSelect });
+    selectors.append(selectMonth, selectYear);
+    const btnNext = makeButton("tp-btn-next", this.labels.next, this.labels.nextMonth);
+    nav.append(btnPrev, selectors, btnNext);
 
     // Polite live region announcing the visible month and year
-    const liveRegion = document.createElement("div");
-    liveRegion.className = "tp-live-region";
-    liveRegion.setAttribute("aria-live", "polite");
-    liveRegion.setAttribute("aria-atomic", "true");
-    header.appendChild(liveRegion);
-
-    dialog.appendChild(header);
+    const liveRegion = el("div", "tp-live-region", {
+      "aria-live": "polite",
+      "aria-atomic": "true",
+    });
+    header.append(nav, liveRegion);
 
     // Grid container
-    const gridContainer = document.createElement("div");
-    gridContainer.className = "tp-grid-container";
-    dialog.appendChild(gridContainer);
+    const gridContainer = el("div", "tp-grid-container");
 
     // Month grid with APG keyboard navigation
     this.grid = new MonthGrid({
@@ -208,23 +185,16 @@ export class DialogShell {
     });
     gridContainer.appendChild(this.grid.getElement());
 
-    // Footer container
-    const footer = document.createElement("footer");
-    footer.className = "tp-dialog-footer";
+    // Footer container: Today on inline-start, Clear + Close grouped on inline-end
+    const footer = el("footer", "tp-dialog-footer");
+    const btnToday = makeButton("tp-btn-today", this.labels.today);
+    const footerActions = el("div", "tp-footer-actions");
+    const btnClear = makeButton("tp-btn-clear", this.labels.clear);
+    const btnClose = makeButton("tp-btn-close", this.labels.close);
+    footerActions.append(btnClear, btnClose);
+    footer.append(btnToday, footerActions);
 
-    const btnToday = document.createElement("button");
-    btnToday.type = "button";
-    btnToday.className = "tp-btn-today";
-    btnToday.textContent = this.labels.today;
-
-    const btnClear = document.createElement("button");
-    btnClear.type = "button";
-    btnClear.className = "tp-btn-clear";
-    btnClear.textContent = this.labels.clear;
-
-    footer.appendChild(btnToday);
-    footer.appendChild(btnClear);
-    dialog.appendChild(footer);
+    dialog.append(title, header, gridContainer, footer);
 
     this.elements = {
       trigger,
@@ -241,6 +211,7 @@ export class DialogShell {
       footer,
       btnToday,
       btnClear,
+      btnClose,
     };
 
     // Insert trigger and dialog next to the input as siblings (not appended to <body>)
@@ -442,131 +413,106 @@ export class DialogShell {
 
   private bindEvents(): void {
     const signal = this.abortController.signal;
-    const { trigger, dialog, btnPrev, btnNext, selectMonth, selectYear, btnToday, btnClear } =
-      this.elements;
+    const on = <K extends keyof HTMLElementEventMap>(
+      target: HTMLElement,
+      event: K,
+      handler: (e: HTMLElementEventMap[K]) => void,
+    ): void => {
+      target.addEventListener(event, handler, { signal });
+    };
+    const {
+      trigger,
+      dialog,
+      btnPrev,
+      btnNext,
+      selectMonth,
+      selectYear,
+      btnToday,
+      btnClear,
+      btnClose,
+    } = this.elements;
 
     // Trigger toggle
-    trigger.addEventListener(
-      "click",
-      () => {
-        if (this.isOpen()) {
-          this.close();
-        } else {
-          this.open();
-        }
-      },
-      { signal },
-    );
+    on(trigger, "click", () => {
+      if (this.isOpen()) {
+        this.close();
+      } else {
+        this.open();
+      }
+    });
 
     // Backdrop click dismiss
-    dialog.addEventListener(
-      "click",
-      (e: MouseEvent) => {
-        if (e.target === dialog) {
-          const rect = dialog.getBoundingClientRect();
-          const isInside =
-            e.clientX >= rect.left &&
-            e.clientX <= rect.right &&
-            e.clientY >= rect.top &&
-            e.clientY <= rect.bottom;
-          if (!isInside) {
-            this.close();
-          }
+    on(dialog, "click", (e: MouseEvent) => {
+      if (e.target === dialog) {
+        const rect = dialog.getBoundingClientRect();
+        if (
+          e.clientX < rect.left ||
+          e.clientX > rect.right ||
+          e.clientY < rect.top ||
+          e.clientY > rect.bottom
+        ) {
+          this.close();
         }
-      },
-      { signal },
-    );
+      }
+    });
 
     // Native Esc or dialog close
-    dialog.addEventListener(
-      "close",
-      () => {
-        trigger.setAttribute("aria-expanded", "false");
-        this.options.onClose?.();
-      },
-      { signal },
-    );
+    on(dialog, "close", () => {
+      trigger.setAttribute("aria-expanded", "false");
+      this.options.onClose?.();
+    });
 
     // Input change event for typed input
-    this.input.addEventListener(
-      "change",
-      () => {
-        this.handleInputChange();
-      },
-      { signal },
-    );
+    on(this.input, "change", () => {
+      this.handleInputChange();
+    });
 
     // Month select change
-    selectMonth.addEventListener(
-      "change",
-      () => {
-        const month = parseInt(selectMonth.value, 10);
-        if (!Number.isNaN(month)) {
-          const year = this.visibleDate.year;
-          const day = Math.min(this.visibleDate.day, this.engine.daysInMonth(year, month));
-          const target = this.clampDate({ year, month, day });
-          this.setVisibleDate(target, target.day);
-        }
-      },
-      { signal },
-    );
+    on(selectMonth, "change", () => {
+      const month = parseInt(selectMonth.value, 10);
+      if (!Number.isNaN(month)) {
+        const year = this.visibleDate.year;
+        const day = Math.min(this.visibleDate.day, this.engine.daysInMonth(year, month));
+        const target = this.clampDate({ year, month, day });
+        this.setVisibleDate(target, target.day);
+      }
+    });
 
     // Year select change
-    selectYear.addEventListener(
-      "change",
-      () => {
-        const year = parseInt(selectYear.value, 10);
-        if (!Number.isNaN(year)) {
-          const { minDate, maxDate } = this.options;
-          const minMonth = minDate?.year === year ? minDate.month : 1;
-          const maxMonth = maxDate?.year === year ? maxDate.month : this.engine.monthsInYear(year);
-          const month = Math.max(minMonth, Math.min(this.visibleDate.month, maxMonth));
-          const day = Math.min(this.visibleDate.day, this.engine.daysInMonth(year, month));
-          const target = this.clampDate({ year, month, day });
-          this.setVisibleDate(target, target.day);
-        }
-      },
-      { signal },
-    );
+    on(selectYear, "change", () => {
+      const year = parseInt(selectYear.value, 10);
+      if (!Number.isNaN(year)) {
+        const { minDate, maxDate } = this.options;
+        const minMonth = minDate?.year === year ? minDate.month : 1;
+        const maxMonth = maxDate?.year === year ? maxDate.month : this.engine.monthsInYear(year);
+        const month = Math.max(minMonth, Math.min(this.visibleDate.month, maxMonth));
+        const day = Math.min(this.visibleDate.day, this.engine.daysInMonth(year, month));
+        const target = this.clampDate({ year, month, day });
+        this.setVisibleDate(target, target.day);
+      }
+    });
 
-    // Previous month button
-    btnPrev.addEventListener(
-      "click",
-      () => {
-        this.navigateByMonth(-1);
-      },
-      { signal },
-    );
+    // Previous and next month buttons
+    on(btnPrev, "click", () => {
+      this.navigateByMonth(-1);
+    });
+    on(btnNext, "click", () => {
+      this.navigateByMonth(1);
+    });
 
-    // Next month button
-    btnNext.addEventListener(
-      "click",
-      () => {
-        this.navigateByMonth(1);
-      },
-      { signal },
-    );
-
-    // Today button
-    btnToday.addEventListener(
-      "click",
-      () => {
-        const todayDate = today(this.engine);
-        this.setVisibleDate(todayDate, todayDate.day);
-        this.selectDate(todayDate);
-        this.options.onToday?.(todayDate);
-      },
-      { signal },
-    );
-
-    // Clear button
-    btnClear.addEventListener(
-      "click",
-      () => {
-        this.clear();
-      },
-      { signal },
-    );
+    // Today, Clear, and Close buttons
+    on(btnToday, "click", () => {
+      const todayDate = today(this.engine);
+      this.setVisibleDate(todayDate, todayDate.day);
+      this.selectDate(todayDate);
+      this.options.onToday?.(todayDate);
+    });
+    on(btnClear, "click", () => {
+      this.clear();
+    });
+    on(btnClose!, "click", () => {
+      this.close();
+    });
   }
 
   private isOutOfRange(date: PlainDate): boolean {

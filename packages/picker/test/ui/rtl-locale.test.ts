@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import axe from "axe-core";
+import "../../src/style.css";
 import { createPicker } from "../../src/index.js";
 import type { PickerLabels } from "../../src/index.js";
 import { resetUniqueIdCounter } from "../../src/ui/dom.js";
@@ -101,6 +102,7 @@ describe("RTL support and Arabic localisation test suite (tp-il8.3.4)", () => {
     expect(elements.title.textContent).toBe("التقويم الهجري");
     expect(elements.btnToday.textContent).toBe("اليوم");
     expect(elements.btnClear.textContent).toBe("مسح");
+    expect(elements.btnClose?.textContent).toBe("إغلاق");
     expect(elements.btnPrev.textContent).toBe("السابق");
     expect(elements.btnPrev.getAttribute("aria-label")).toBe("الشهر السابق");
     expect(elements.btnNext.textContent).toBe("التالي");
@@ -222,6 +224,57 @@ describe("RTL support and Arabic localisation test suite (tp-il8.3.4)", () => {
     expect(picker.getDate()).toEqual({ year: 1445, month: 9, day: 27 });
 
     picker.destroy();
+  });
+
+  it("positions Today on inline-start (right) and Clear + Close on inline-end (left) in RTL mobile bottom sheet", () => {
+    const iframe = document.createElement("iframe");
+    iframe.style.width = "390px";
+    iframe.style.height = "844px";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument!;
+    for (const style of document.head.querySelectorAll("style, link[rel='stylesheet']")) {
+      doc.head.appendChild(style.cloneNode(true));
+    }
+
+    const coarseTokenStyle = doc.createElement("style");
+    coarseTokenStyle.textContent = ":root { --tp-cell-size: 44px; --tp-target-size: 44px; }";
+    doc.head.appendChild(coarseTokenStyle);
+
+    const rtlForm = doc.createElement("form");
+    rtlForm.setAttribute("dir", "rtl");
+    const rtlInput = doc.createElement("input");
+    rtlInput.type = "text";
+    rtlForm.appendChild(rtlInput);
+    doc.body.appendChild(rtlForm);
+
+    const picker = createPicker(rtlInput, {
+      locale: "ar-EG",
+      labels: ARABIC_LABELS,
+      initialDate: { year: 1445, month: 9, day: 15 },
+    });
+    picker.open();
+    const el = picker.getElements()!;
+    const dialogRect = el.dialog.getBoundingClientRect();
+    const todayRect = el.btnToday.getBoundingClientRect();
+    const clearRect = el.btnClear.getBoundingClientRect();
+    const closeRect = el.btnClose!.getBoundingClientRect();
+
+    for (const rect of [todayRect, clearRect, closeRect]) {
+      expect(rect.left).toBeGreaterThanOrEqual(dialogRect.left);
+      expect(rect.right).toBeLessThanOrEqual(dialogRect.right);
+      expect(rect.bottom).toBeLessThanOrEqual(dialogRect.bottom);
+      expect(rect.height).toBeGreaterThanOrEqual(44);
+      expect(rect.width).toBeGreaterThanOrEqual(44);
+    }
+
+    // In RTL: inline-start (Today) is on the right; Clear then Close flow leftwards
+    expect(closeRect.right).toBeLessThanOrEqual(clearRect.left);
+    expect(clearRect.right).toBeLessThanOrEqual(todayRect.left);
+
+    picker.destroy();
+    iframe.remove();
   });
 
   it("passes axe-core accessibility checks with 0 violations in RTL mode", async () => {

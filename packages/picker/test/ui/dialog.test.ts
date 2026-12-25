@@ -76,11 +76,36 @@ describe("DialogShell - WAI-ARIA APG Date Picker Dialog", () => {
     // Grid container placeholder
     expect(elements.gridContainer.className).toBe("tp-grid-container");
 
-    // Footer buttons
+    // Footer buttons: Today on inline-start, Clear + Close grouped on inline-end
     expect(elements.btnToday.className).toBe("tp-btn-today");
     expect(elements.btnClear.className).toBe("tp-btn-clear");
+    expect(elements.btnClose?.className).toBe("tp-btn-close");
+    expect(elements.btnClose?.type).toBe("button");
     expect(elements.btnToday.textContent).toBe("Today");
     expect(elements.btnClear.textContent).toBe("Clear");
+    expect(elements.btnClose?.textContent).toBe("Close");
+    expect(elements.btnToday.parentElement).toBe(elements.footer);
+    expect(elements.btnClear.parentElement?.className).toBe("tp-footer-actions");
+    expect(elements.btnClose?.parentElement).toBe(elements.btnClear.parentElement);
+    expect(elements.btnClear.nextElementSibling).toBe(elements.btnClose);
+  });
+
+  it("closes dialog and restores focus to trigger when Close button is clicked", async () => {
+    const onClose = vi.fn();
+    const shell = new DialogShell(input, { onClose });
+    const elements = shell.getElements();
+
+    shell.open();
+    expect(shell.isOpen()).toBe(true);
+    expect(elements.trigger.getAttribute("aria-expanded")).toBe("true");
+
+    elements.btnClose!.click();
+    expect(shell.isOpen()).toBe(false);
+    expect(elements.trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(elements.trigger);
+    await vi.waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("opens with showModal() on trigger click and closes on subsequent click", async () => {
@@ -553,6 +578,7 @@ describe("TaarikhPicker & createPicker API", () => {
     expect(elements.btnNext.getAttribute("aria-label")).toBe("Mois suivant");
     expect(elements.btnToday.textContent).toBe("Aujourd'hui");
     expect(elements.btnClear.textContent).toBe("Effacer");
+    expect(elements.btnClose?.textContent).toBe("Fermer");
     expect(elements.selectMonth.getAttribute("aria-label")).toBe("Sélectionner le mois");
     expect(elements.selectYear.getAttribute("aria-label")).toBe("Sélectionner l'année");
     expect(elements.title.textContent).toBe("Choisir une date");
@@ -711,6 +737,59 @@ describe("TaarikhPicker & createPicker API", () => {
     iframe.remove();
   });
 
+  it("keeps footer Today, Clear, and Close buttons contained with French labels and 44px touch targets on mobile", () => {
+    const iframe = document.createElement("iframe");
+    iframe.style.width = "390px";
+    iframe.style.height = "844px";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument!;
+    for (const style of document.head.querySelectorAll("style, link[rel='stylesheet']")) {
+      doc.head.appendChild(style.cloneNode(true));
+    }
+
+    // Apply coarse-pointer target size token so 44px touch targets are verified even on fine-pointer headless CI
+    const coarseTokenStyle = doc.createElement("style");
+    coarseTokenStyle.textContent = ":root { --tp-cell-size: 44px; --tp-target-size: 44px; }";
+    doc.head.appendChild(coarseTokenStyle);
+
+    const mobileInput = doc.createElement("input");
+    mobileInput.type = "text";
+    doc.body.appendChild(mobileInput);
+
+    const picker = createPicker(mobileInput, {
+      initialDate: { year: 1448, month: 5, day: 9 },
+      labels: {
+        today: "Aujourd'hui",
+        clear: "Effacer",
+        close: "Fermer",
+      },
+    });
+    picker.open();
+    const el = picker.getElements()!;
+    const dialogRect = el.dialog.getBoundingClientRect();
+    const todayRect = el.btnToday.getBoundingClientRect();
+    const clearRect = el.btnClear.getBoundingClientRect();
+    const closeRect = el.btnClose!.getBoundingClientRect();
+
+    // All footer buttons stay within dialog bounds and meet >= 44px touch target height
+    for (const rect of [todayRect, clearRect, closeRect]) {
+      expect(rect.left).toBeGreaterThanOrEqual(dialogRect.left);
+      expect(rect.right).toBeLessThanOrEqual(dialogRect.right);
+      expect(rect.bottom).toBeLessThanOrEqual(dialogRect.bottom);
+      expect(rect.height).toBeGreaterThanOrEqual(44);
+      expect(rect.width).toBeGreaterThanOrEqual(44);
+    }
+
+    // Inline-start Today, grouped inline-end Clear + Close with no overlap
+    expect(todayRect.right).toBeLessThanOrEqual(clearRect.left);
+    expect(clearRect.right).toBeLessThanOrEqual(closeRect.left);
+
+    picker.destroy();
+    iframe.remove();
+  });
+
   it("isolates picker layout against unlayered host theme resets while allowing intentional token and class overrides (tp-0ic / #4)", async () => {
     const iframe = document.createElement("iframe");
     iframe.style.width = "800px";
@@ -794,6 +873,9 @@ describe("TaarikhPicker & createPicker API", () => {
     expect(win.getComputedStyle(el1.trigger).backgroundColor).not.toBe("rgb(220, 38, 38)");
     expect(win.getComputedStyle(el1.btnPrev).padding).toBe("4px 8px");
     expect(win.getComputedStyle(el1.btnPrev).textTransform).toBe("none");
+    expect(win.getComputedStyle(el1.btnClose!).padding).toBe("5px 12px");
+    expect(win.getComputedStyle(el1.btnClose!).textTransform).toBe("none");
+    expect(win.getComputedStyle(el1.btnClose!).backgroundColor).not.toBe("rgb(220, 38, 38)");
     expect(win.getComputedStyle(el1.selectMonth).padding).toBe("4px 6px");
     expect(win.getComputedStyle(el1.selectMonth).margin).toBe("0px");
     const grid1 = el1.grid!;

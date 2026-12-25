@@ -256,7 +256,8 @@
 .tp-dialog .tp-select-month:focus-visible,
 .tp-dialog .tp-select-year:focus-visible,
 .tp-dialog .tp-btn-today:focus-visible,
-.tp-dialog .tp-btn-clear:focus-visible {
+.tp-dialog .tp-btn-clear:focus-visible,
+.tp-dialog .tp-btn-close:focus-visible {
   outline: var(--tp-focus-ring);
   outline-offset: 2px;
 }
@@ -464,6 +465,7 @@
 .tp-dialog .tp-dialog-footer {
   box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -475,8 +477,20 @@
   border-block-start: var(--tp-border);
 }
 
+.tp-dialog .tp-footer-actions {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  margin-inline-start: auto;
+  padding: 0;
+}
+
 .tp-dialog .tp-btn-today,
-.tp-dialog .tp-btn-clear {
+.tp-dialog .tp-btn-clear,
+.tp-dialog .tp-btn-close {
   appearance: none;
   -webkit-appearance: none;
   box-sizing: border-box;
@@ -504,7 +518,8 @@
 }
 
 .tp-dialog .tp-btn-today:hover:where(:not(:disabled)),
-.tp-dialog .tp-btn-clear:hover {
+.tp-dialog .tp-btn-clear:hover,
+.tp-dialog .tp-btn-close:hover {
   background: var(--tp-btn-hover-bg);
 }
 
@@ -566,6 +581,7 @@
   .tp-dialog .tp-select-year,
   .tp-dialog .tp-btn-today,
   .tp-dialog .tp-btn-clear,
+  .tp-dialog .tp-btn-close,
   :is(.tp-dialog, .tp-grid-table) .tp-day-btn {
     min-inline-size: 44px;
     min-block-size: 44px;
@@ -586,7 +602,8 @@
   .tp-dialog .tp-select-month,
   .tp-dialog .tp-select-year,
   .tp-dialog .tp-btn-today,
-  .tp-dialog .tp-btn-clear {
+  .tp-dialog .tp-btn-clear,
+  .tp-dialog .tp-btn-close {
     border-color: ButtonText;
     color: ButtonText;
   }
@@ -608,7 +625,8 @@
   .tp-dialog .tp-btn-prev:focus-visible,
   .tp-dialog .tp-btn-next:focus-visible,
   .tp-dialog .tp-btn-today:focus-visible,
-  .tp-dialog .tp-btn-clear:focus-visible {
+  .tp-dialog .tp-btn-clear:focus-visible,
+  .tp-dialog .tp-btn-close:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -629,7 +647,8 @@
   .tp-dialog .tp-btn-next,
   :is(.tp-dialog, .tp-grid-table) .tp-day-btn,
   .tp-dialog .tp-btn-today,
-  .tp-dialog .tp-btn-clear {
+  .tp-dialog .tp-btn-clear,
+  .tp-dialog .tp-btn-close {
     transition: none !important;
     transform: none !important;
   }
