@@ -8,7 +8,6 @@ export {
   addMonths,
   addYears,
   compareDates,
-  fatimidAstronomical,
   fatimidAstronomicalCalendar,
   getMonthName,
   gregorianToJulianDay,

@@ -12,11 +12,7 @@ export {
   weekday,
   weekdayFromJdn,
 } from "./helpers.js";
-export {
-  FatimidAstronomicalCalendar,
-  fatimidAstronomicalCalendar,
-  fatimidAstronomical,
-} from "./fatimid.js";
+export { FatimidAstronomicalCalendar, fatimidAstronomicalCalendar } from "./fatimid.js";
 export type { MonthLabels } from "./labels.js";
 export {
   FATIMID_MONTH_NAMES,

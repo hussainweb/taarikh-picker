@@ -99,8 +99,3 @@ export class FatimidAstronomicalCalendar implements CalendarEngine {
  */
 export const fatimidAstronomicalCalendar: FatimidAstronomicalCalendar =
   new FatimidAstronomicalCalendar();
-
-/**
- * Convenient shorthand alias for fatimidAstronomicalCalendar.
- */
-export const fatimidAstronomical: FatimidAstronomicalCalendar = fatimidAstronomicalCalendar;

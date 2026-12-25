@@ -5,7 +5,6 @@ import {
   FATIMID_MONTH_NAMES_SHORT,
   FatimidAstronomicalCalendar,
   addDays,
-  fatimidAstronomical,
   fatimidAstronomicalCalendar,
   getMonthName,
   weekday,
@@ -21,7 +20,6 @@ describe("FatimidAstronomicalCalendar", () => {
 
   it("has id 'fatimid-astronomical'", () => {
     expect(fatimidAstronomicalCalendar.id).toBe("fatimid-astronomical");
-    expect(fatimidAstronomical.id).toBe("fatimid-astronomical");
   });
 
   it("always returns 12 months in a year", () => {
