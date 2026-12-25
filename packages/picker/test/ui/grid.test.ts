@@ -345,6 +345,51 @@ describe("MonthGrid - WAI-ARIA APG Date Picker Grid & WCAG 2.2 AA", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it("reads clicked day from dataset.date even when button text uses localized numerals", () => {
+    const onSelect = vi.fn();
+    const grid = new MonthGrid({
+      calendarEngine: fatimidAstronomicalCalendar,
+      visibleDate: { year: 1448, month: 1, day: 1 },
+      onSelect,
+    });
+    container.appendChild(grid.getElement());
+    const table = grid.getElement();
+
+    const day15Btn = table.querySelector(
+      '.tp-day-btn[data-date="1448-01-15"]',
+    ) as HTMLButtonElement;
+    expect(day15Btn).not.toBeNull();
+
+    // Simulate localized Arabic-Indic numerals in button textContent
+    day15Btn.textContent = "١٥";
+    day15Btn.click();
+
+    expect(grid.getFocusedDate()).toEqual({ year: 1448, month: 1, day: 15 });
+    expect(grid.getSelectedDate()).toEqual({ year: 1448, month: 1, day: 15 });
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith({ year: 1448, month: 1, day: 15 });
+  });
+
+  it("ignores clicks on day buttons with missing or invalid dataset.date", () => {
+    const onSelect = vi.fn();
+    const grid = new MonthGrid({
+      calendarEngine: fatimidAstronomicalCalendar,
+      visibleDate: { year: 1448, month: 1, day: 1 },
+      onSelect,
+    });
+    container.appendChild(grid.getElement());
+    const table = grid.getElement();
+
+    const day5Btn = table.querySelector('.tp-day-btn[data-date="1448-01-05"]') as HTMLButtonElement;
+    delete day5Btn.dataset.date;
+    day5Btn.click();
+    expect(onSelect).not.toHaveBeenCalled();
+
+    day5Btn.dataset.date = "invalid-date";
+    day5Btn.click();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("clamps all keyboard navigation keys to minDate and maxDate", () => {
     const minDate: PlainDate = { year: 1448, month: 2, day: 10 };
     const maxDate: PlainDate = { year: 1448, month: 4, day: 20 };

@@ -8,6 +8,7 @@ import {
   formatValue,
   getWeekdayNames,
   isSameDay,
+  parseValue,
   today,
   weekday,
 } from "@taarikh/core";
@@ -404,18 +405,12 @@ export class MonthGrid {
           return;
         }
 
-        const dayNum = parseInt(btn.textContent ?? "", 10);
-        if (Number.isNaN(dayNum)) {
+        const date = parseValue(dateStr, "YYYY-MM-DD", this.engine);
+        if (!date) {
           return;
         }
 
-        const date: PlainDate = {
-          year: this.visibleDate.year,
-          month: this.visibleDate.month,
-          day: dayNum,
-        };
-
-        this.updateFocusedDay(dayNum);
+        this.updateFocusedDay(date.day);
         this.selectDate(date);
       },
       { signal },
