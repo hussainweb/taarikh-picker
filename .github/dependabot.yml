@@ -1,0 +1,40 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      size-limit:
+        patterns:
+          - "size-limit"
+          - "@size-limit/*"
+      testing:
+        patterns:
+          - "@vitest/*"
+          - "playwright"
+          - "axe-core"
+          - "fast-check"
+        update-types:
+          - "minor"
+          - "patch"
+      tooling:
+        patterns:
+          - "vite-plus"
+          - "typescript"
+          - "fallow"
+          - "jscpd"
+          - "publint"
+          - "@arethetypeswrong/cli"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "actions/*"
