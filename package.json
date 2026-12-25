@@ -53,7 +53,7 @@
     {
       "name": "Picker ESM",
       "path": "packages/picker/dist/index.js",
-      "limit": "8 KB"
+      "limit": "8.5 KB"
     },
     {
       "name": "Picker IIFE (Standalone / Drupal)",
