@@ -10,7 +10,7 @@ Pure, headless calendar arithmetic, Fatimid Astronomical Hijri engine, Julian Da
 
 ## Features
 
-- **Zero Runtime Dependencies**: Pure vanilla TypeScript compiled to lightweight, tree-shakeable ESM (`"sideEffects": false`). Under 4 KB uncompressed (~1.2 KB gzipped).
+- **Zero Runtime Dependencies**: Pure vanilla TypeScript compiled to lightweight, tree-shakeable ESM (`"sideEffects": false`). ~22 KB uncompressed (~6.8 KB gzipped).
 - **Strictly Headless**: Zero DOM or browser dependencies (`window`, `document`, and `HTMLElement` are not used). Runs in Node.js (>= 18), Deno, Bun, Cloudflare Workers, React Native, or browser applications.
 - **Fatimid Astronomical Hijri Engine**: Astronomical calculation based on the Fatimid tabular calendar, with decoupled Julian Day Number (JDN) conversions matching `hussainweb/date-converter`.
 - **Date Arithmetic**: Addition and subtraction across days, months, and leap years (`addDays`, `addMonths`, `addYears`), date comparison (`compareDates`, `isBefore`, `isAfter`, `isSameDay`), and weekday resolution (`weekday`, `weekdayFromJdn`).
@@ -54,9 +54,45 @@ const parsed = parseValue("1448-04-22");
 console.log(parsed);
 // => { year: 1448, month: 4, day: 22 }
 
-// Format for localized human display
-console.log(formatDisplay(now, fatimidAstronomicalCalendar, { locale: "ar" }));
-// => "٢٢ ربيع الآخر ١٤٤٨"
+// Format for human display (uses transliterated month names by default)
+console.log(formatDisplay(now, fatimidAstronomicalCalendar, { locale: "en" }));
+// => "22 Rabi' al-Aakhar 1448"
+
+// Pass custom `labels` for Arabic-script month names
+const arabicMonths = {
+  long: [
+    "محرم",
+    "صفر",
+    "ربيع الأول",
+    "ربيع الآخر",
+    "جمادى الأولى",
+    "جمادى الآخرة",
+    "رجب",
+    "شعبان",
+    "رمضان",
+    "شوال",
+    "ذو القعدة",
+    "ذو الحجة",
+  ],
+  short: [
+    "محرم",
+    "صفر",
+    "ربيع ١",
+    "ربيع ٢",
+    "جمادى ١",
+    "جمادى ٢",
+    "رجب",
+    "شعبان",
+    "رمضان",
+    "شوال",
+    "ذو القعدة",
+    "ذو الحجة",
+  ],
+};
+console.log(
+  formatDisplay(now, fatimidAstronomicalCalendar, { locale: "ar", labels: arabicMonths }),
+);
+// => "22 ربيع الآخر 1448" (use locale "ar-u-nu-arab" for Arabic-Indic digits)
 ```
 
 ### Gregorian ↔ Hijri Conversion via Julian Day Number
@@ -73,7 +109,7 @@ console.log("Julian Day:", jdn); // => 2461328
 // 2. Convert JDN to Hijri PlainDate
 const hijriDate = fatimidAstronomicalCalendar.fromJulianDay(jdn);
 console.log("Hijri Date:", hijriDate);
-// => { year: 1448, month: 4, day: 2 }
+// => { year: 1448, month: 5, day: 4 }
 
 // 3. Convert Hijri PlainDate back to JDN
 const convertedJdn = fatimidAstronomicalCalendar.toJulianDay(hijriDate);
@@ -116,21 +152,24 @@ console.log(isBefore(date, nextDay)); // => true
 ```ts
 import { fatimidAstronomicalCalendar, formatMonthHeading, getWeekdayNames } from "@taarikh/core";
 
-// Localized month headings
-console.log(formatMonthHeading(1448, 9, fatimidAstronomicalCalendar, { locale: "en" }));
-// => "Ramadan 1448"
+const ramadan = { year: 1448, month: 9, day: 1 };
 
-console.log(formatMonthHeading(1448, 9, fatimidAstronomicalCalendar, { locale: "ar" }));
-// => "رمضان ١٤٤٨"
+// Month headings (uses transliterated month names unless custom `labels` are passed)
+console.log(formatMonthHeading(ramadan, fatimidAstronomicalCalendar, { locale: "en" }));
+// => "Ramadan al-Moazzam 1448"
+
+console.log(
+  formatMonthHeading(ramadan, fatimidAstronomicalCalendar, {
+    locale: "ar",
+    labels: arabicMonths,
+  }),
+);
+// => "رمضان 1448"
 
 // Weekday names derived from Intl or customized
-const weekdays = getWeekdayNames(fatimidAstronomicalCalendar, {
-  locale: "ar",
-  firstDayOfWeek: 6, // 6 = Saturday
-  format: "short",
-});
+const weekdays = getWeekdayNames("ar", "short", 6); // 6 = Saturday
 console.log(weekdays);
-// => ["سبت", "أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"]
+// => ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"]
 ```
 
 ---
@@ -146,18 +185,18 @@ An instance of `FatimidAstronomicalCalendar` implementing `CalendarEngine`:
 - `toJulianDay(date: PlainDate): number`: Converts a Hijri date to Julian Day Number.
 - `fromJulianDay(jdn: number): PlainDate`: Converts a Julian Day Number to a Hijri date.
 - `daysInMonth(year: number, month: number): number`: Returns the number of days in the specified month (29 or 30).
-- `isLeapYear(year: number): boolean`: Returns true if the Hijri year is a leap year (years 2, 5, 7, 10, 13, 16, 18, 21, 24, 26, 29 in a 30-year cycle).
+- `isKabisa(year: number): boolean`: Returns true if the Hijri year is a leap (kabisa) year (years `[2, 5, 8, 10, 13, 16, 19, 21, 24, 27, 29]` in a 30-year cycle). Defined on `FatimidAstronomicalCalendar`, not on the base `CalendarEngine` interface.
 - `monthsInYear(year: number): number`: Returns 12.
 
 ### Functions
 
 #### Date Arithmetic & Queries
 
-- `today(engine: CalendarEngine): PlainDate`: Returns current date in the specified calendar.
+- `today(engine: CalendarEngine, date?: Date): PlainDate`: Returns current date in the specified calendar.
 - `addDays(date: PlainDate, days: number, engine: CalendarEngine): PlainDate`
 - `addMonths(date: PlainDate, months: number, engine: CalendarEngine): PlainDate`
 - `addYears(date: PlainDate, years: number, engine: CalendarEngine): PlainDate`
-- `weekday(date: PlainDate, engine: CalendarEngine): number`: Returns weekday (0 = Sunday .. 6 = Saturday).
+- `weekday(jdn: number): number` / `weekday(date: PlainDate, engine: CalendarEngine): number`: Returns weekday (0 = Sunday .. 6 = Saturday).
 - `weekdayFromJdn(jdn: number): number`: Returns weekday from Julian Day Number.
 - `compareDates(a: PlainDate, b: PlainDate): number`: Returns negative if `a < b`, 0 if `a === b`, positive if `a > b`.
 - `isSameDay(a: PlainDate, b: PlainDate): boolean`
@@ -167,12 +206,12 @@ An instance of `FatimidAstronomicalCalendar` implementing `CalendarEngine`:
 
 #### Formatting & Parsing
 
-- `formatValue(date: PlainDate, pattern?: string): string`: Formats a date into an ASCII value string (default `"YYYY-MM-DD"`).
-- `parseValue(value: string, pattern?: string): PlainDate | null`: Parses an ASCII value string into a `PlainDate` or `null`.
-- `formatDisplay(date: PlainDate, engine: CalendarEngine, options?: DisplayOptions): string`: Formats a date for human display with localized numerals and month names.
-- `formatMonthHeading(year: number, month: number, engine: CalendarEngine, options?: DisplayOptions): string`
-- `getWeekdayNames(engine: CalendarEngine, options?: { locale?: string; firstDayOfWeek?: number; format?: "long" | "short" | "narrow"; labels?: WeekdayLabels }): string[]`
-- `getMonthName(month: number, labels?: MonthLabels, format?: "long" | "short"): string`
+- `formatValue(date: PlainDate, pattern?: string, labels?: MonthLabels): string`: Formats a date into an ASCII value string (default `"YYYY-MM-DD"`).
+- `parseValue(str: string, pattern?: string, engine?: CalendarEngine, labels?: MonthLabels): PlainDate | null`: Parses an ASCII value string into a `PlainDate` or `null`.
+- `formatDisplay(date: PlainDate, engine: CalendarEngine, options?: DisplayOptions): string`: Formats a date for human display with localized numerals and month names (defaults to transliterated month names unless `options.labels` is provided).
+- `formatMonthHeading(date: PlainDate, engine: CalendarEngine, options?: { month?: "long" | "short"; locale?: string; labels?: MonthLabels; order?: "dmy" | "mdy" | "ymd" }): string`
+- `getWeekdayNames(locale?: string, format?: "long" | "short" | "narrow" | "min", firstDay?: number, customWeekdays?: WeekdayLabels | readonly string[]): string[]`
+- `getMonthName(month: number, format?: "long" | "short", labels?: MonthLabels): string`
 
 ---
 
@@ -187,11 +226,10 @@ export interface PlainDate {
 
 export interface CalendarEngine {
   readonly id: string;
+  monthsInYear(year: number): number;
+  daysInMonth(year: number, month: number): number;
   toJulianDay(date: PlainDate): number;
   fromJulianDay(jdn: number): PlainDate;
-  daysInMonth(year: number, month: number): number;
-  isLeapYear(year: number): boolean;
-  monthsInYear(year: number): number;
 }
 ```
 
