@@ -319,10 +319,10 @@ export function formatDisplay(
 export function formatDayAriaLabel(
   date: PlainDate,
   engine: CalendarEngine,
-  locale?: string | undefined,
-  labels?: MonthLabels | undefined,
-  weekdays?: WeekdayLabels | readonly string[] | undefined,
-  order?: "dmy" | "mdy" | "ymd" | undefined,
+  locale?: string,
+  labels?: MonthLabels,
+  weekdays?: WeekdayLabels | readonly string[],
+  order?: "dmy" | "mdy" | "ymd",
 ): string {
   return formatDisplay(date, engine, {
     weekday: "long",

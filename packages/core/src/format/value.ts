@@ -66,7 +66,7 @@ function escapeRegex(text: string): string {
   return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
 }
 
-function resolveTwoDigitYear(yy: number, engine?: CalendarEngine | undefined): number {
+function resolveTwoDigitYear(yy: number, engine?: CalendarEngine): number {
   const minYear = today(engine ?? fatimidAstronomicalCalendar).year - 80;
   return minYear + ((((yy - minYear) % 100) + 100) % 100);
 }
@@ -201,7 +201,7 @@ function extractDateParts(
 export function parseValue(
   str: string,
   pattern: string = "YYYY-MM-DD",
-  engine?: CalendarEngine | undefined,
+  engine?: CalendarEngine,
   labels: MonthLabels = DEFAULT_MONTH_LABELS,
 ): PlainDate | null {
   if (typeof str !== "string" || str.length === 0) {
