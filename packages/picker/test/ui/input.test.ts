@@ -366,4 +366,84 @@ describe("Input binding, typed validation, and events (tp-il8.3.3)", () => {
       expect(shell.getVisibleDate().month).toBe(8);
     });
   });
+
+  describe("Validation cleanup on destroy()", () => {
+    it("clears aria-invalid and custom validity on destroy() when set from initial invalid value", () => {
+      input.value = "not-a-date";
+      const onSubmit = vi.fn((e: Event) => e.preventDefault());
+      container.addEventListener("submit", onSubmit);
+
+      const shell = new DialogShell(input);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(input.validationMessage).toBe("Please enter a valid date");
+      expect(container.checkValidity()).toBe(false);
+
+      container.requestSubmit();
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      shell.destroy();
+
+      expect(input.getAttribute("aria-invalid")).toBeNull();
+      expect(input.validationMessage).toBe("");
+      expect(input.checkValidity()).toBe(true);
+      expect(container.checkValidity()).toBe(true);
+
+      container.requestSubmit();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("clears aria-invalid and custom validity on destroy() when set by out-of-range typed input", () => {
+      const shell = new DialogShell(input, {
+        minDate: { year: 1445, month: 5, day: 10 },
+      });
+
+      input.value = "1445-05-09";
+      input.dispatchEvent(new Event("change"));
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(input.validationMessage).toBe("Date is out of range");
+      expect(container.checkValidity()).toBe(false);
+
+      shell.destroy();
+
+      expect(input.getAttribute("aria-invalid")).toBeNull();
+      expect(input.validationMessage).toBe("");
+      expect(container.checkValidity()).toBe(true);
+    });
+
+    it("preserves host validation state on destroy() when picker never marked the input invalid", () => {
+      input.setAttribute("aria-invalid", "true");
+      input.setCustomValidity("Host validation error");
+
+      const shell = new DialogShell(input);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(input.validationMessage).toBe("Host validation error");
+
+      shell.destroy();
+
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(input.validationMessage).toBe("Host validation error");
+      expect(container.checkValidity()).toBe(false);
+    });
+
+    it("preserves host validation state set after picker cleared its own error", () => {
+      input.value = "invalid";
+      const shell = new DialogShell(input);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+
+      // Valid input clears picker-owned error
+      input.value = "1445-09-15";
+      input.dispatchEvent(new Event("change"));
+      expect(input.getAttribute("aria-invalid")).toBeNull();
+      expect(input.validationMessage).toBe("");
+
+      // Host applies its own validation error afterwards
+      input.setAttribute("aria-invalid", "true");
+      input.setCustomValidity("Server rejected date");
+
+      shell.destroy();
+
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(input.validationMessage).toBe("Server rejected date");
+    });
+  });
 });

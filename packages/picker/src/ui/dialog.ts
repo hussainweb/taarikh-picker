@@ -41,6 +41,7 @@ export class DialogShell {
   private destroyed: boolean = false;
   private previousAnchorName: string = "";
   private isProgrammaticChange: boolean = false;
+  private hasValidationError: boolean = false;
 
   public constructor(input: HTMLInputElement, options?: DialogShellOptions) {
     this.input = input;
@@ -83,22 +84,11 @@ export class DialogShell {
     const initialRaw = this.input.value.trim();
     if (initialRaw) {
       const parsed = parseValue(initialRaw, this.valuePattern, this.engine, this.labels.months);
-      if (parsed) {
-        if (this.options.minDate && isBefore(parsed, this.options.minDate)) {
-          this.input.setAttribute("aria-invalid", "true");
-          this.input.setCustomValidity(this.labels.outOfRange);
-          this.visibleDate = this.options.initialDate ?? today(this.engine);
-        } else if (this.options.maxDate && isAfter(parsed, this.options.maxDate)) {
-          this.input.setAttribute("aria-invalid", "true");
-          this.input.setCustomValidity(this.labels.outOfRange);
-          this.visibleDate = this.options.initialDate ?? today(this.engine);
-        } else {
-          this.selectedDate = parsed;
-          this.visibleDate = parsed;
-        }
+      if (parsed && !this.isOutOfRange(parsed)) {
+        this.selectedDate = parsed;
+        this.visibleDate = parsed;
       } else {
-        this.input.setAttribute("aria-invalid", "true");
-        this.input.setCustomValidity(this.labels.invalidDate);
+        this.setValidity(parsed ? this.labels.outOfRange : this.labels.invalidDate);
         this.visibleDate = this.options.initialDate ?? today(this.engine);
       }
     } else {
@@ -309,13 +299,7 @@ export class DialogShell {
       return;
     }
     const parsed = parseValue(raw, this.valuePattern, this.engine, this.labels.months);
-    if (!parsed) {
-      return;
-    }
-    if (this.options.minDate && isBefore(parsed, this.options.minDate)) {
-      return;
-    }
-    if (this.options.maxDate && isAfter(parsed, this.options.maxDate)) {
+    if (!parsed || this.isOutOfRange(parsed)) {
       return;
     }
     this.selectedDate = parsed;
@@ -385,6 +369,10 @@ export class DialogShell {
     this.elements.trigger.remove();
     this.elements.dialog.remove();
 
+    if (this.hasValidationError) {
+      this.setValidity("");
+    }
+
     if (this.previousAnchorName) {
       this.input.style.setProperty("anchor-name", this.previousAnchorName);
     } else {
@@ -393,13 +381,7 @@ export class DialogShell {
   }
 
   public selectDate(date: PlainDate): void {
-    if (this.destroyed) {
-      return;
-    }
-    if (this.options.minDate && isBefore(date, this.options.minDate)) {
-      return;
-    }
-    if (this.options.maxDate && isAfter(date, this.options.maxDate)) {
+    if (this.destroyed || this.isOutOfRange(date)) {
       return;
     }
 
@@ -408,22 +390,8 @@ export class DialogShell {
 
     const formatted = formatValue(date, this.valuePattern, this.labels.months);
     this.input.value = formatted;
-    this.input.removeAttribute("aria-invalid");
-    this.input.setCustomValidity("");
-
-    this.isProgrammaticChange = true;
-    try {
-      this.input.dispatchEvent(new Event("input", { bubbles: true }));
-      this.input.dispatchEvent(new Event("change", { bubbles: true }));
-      this.input.dispatchEvent(
-        new CustomEvent("taarikh:change", {
-          bubbles: true,
-          detail: { date, value: formatted },
-        }),
-      );
-    } finally {
-      this.isProgrammaticChange = false;
-    }
+    this.setValidity("");
+    this.emitValueEvents(date, formatted);
 
     this.options.onSelect?.(date);
     this.close();
@@ -436,22 +404,8 @@ export class DialogShell {
     this.selectedDate = undefined;
     this.grid.setSelectedDate(undefined);
     this.input.value = "";
-    this.input.removeAttribute("aria-invalid");
-    this.input.setCustomValidity("");
-
-    this.isProgrammaticChange = true;
-    try {
-      this.input.dispatchEvent(new Event("input", { bubbles: true }));
-      this.input.dispatchEvent(new Event("change", { bubbles: true }));
-      this.input.dispatchEvent(
-        new CustomEvent("taarikh:change", {
-          bubbles: true,
-          detail: { date: null, value: "" },
-        }),
-      );
-    } finally {
-      this.isProgrammaticChange = false;
-    }
+    this.setValidity("");
+    this.emitValueEvents(null, "");
 
     this.options.onClear?.();
   }
@@ -464,47 +418,22 @@ export class DialogShell {
     if (!raw) {
       this.selectedDate = undefined;
       this.grid.setSelectedDate(undefined);
-      this.input.removeAttribute("aria-invalid");
-      this.input.setCustomValidity("");
-      this.input.dispatchEvent(
-        new CustomEvent("taarikh:change", {
-          bubbles: true,
-          detail: { date: null, value: "" },
-        }),
-      );
+      this.setValidity("");
+      this.dispatchTaarikhChange(null, "");
       return;
     }
 
     const parsed = parseValue(raw, this.valuePattern, this.engine, this.labels.months);
-    if (!parsed) {
-      this.input.setAttribute("aria-invalid", "true");
-      this.input.setCustomValidity(this.labels.invalidDate);
-      return;
-    }
-
-    if (this.options.minDate && isBefore(parsed, this.options.minDate)) {
-      this.input.setAttribute("aria-invalid", "true");
-      this.input.setCustomValidity(this.labels.outOfRange);
-      return;
-    }
-
-    if (this.options.maxDate && isAfter(parsed, this.options.maxDate)) {
-      this.input.setAttribute("aria-invalid", "true");
-      this.input.setCustomValidity(this.labels.outOfRange);
+    if (!parsed || this.isOutOfRange(parsed)) {
+      this.setValidity(parsed ? this.labels.outOfRange : this.labels.invalidDate);
       return;
     }
 
     // Valid and within range
-    this.input.removeAttribute("aria-invalid");
-    this.input.setCustomValidity("");
+    this.setValidity("");
     this.setSelectedDate(parsed);
     this.setVisibleDate(parsed, parsed.day);
-    this.input.dispatchEvent(
-      new CustomEvent("taarikh:change", {
-        bubbles: true,
-        detail: { date: parsed, value: this.input.value },
-      }),
-    );
+    this.dispatchTaarikhChange(parsed, this.input.value);
   }
 
   public [Symbol.dispose](): void {
@@ -640,6 +569,47 @@ export class DialogShell {
     );
   }
 
+  private isOutOfRange(date: PlainDate): boolean {
+    const { minDate, maxDate } = this.options;
+    return Boolean((minDate && isBefore(date, minDate)) || (maxDate && isAfter(date, maxDate)));
+  }
+
+  private dispatchTaarikhChange(date: PlainDate | null, value: string): void {
+    this.input.dispatchEvent(
+      new CustomEvent("taarikh:change", { bubbles: true, detail: { date, value } }),
+    );
+  }
+
+  private emitValueEvents(date: PlainDate | null, value: string): void {
+    this.isProgrammaticChange = true;
+    try {
+      this.input.dispatchEvent(new Event("input", { bubbles: true }));
+      this.input.dispatchEvent(new Event("change", { bubbles: true }));
+      this.dispatchTaarikhChange(date, value);
+    } finally {
+      this.isProgrammaticChange = false;
+    }
+  }
+
+  private setDisabled(btn: HTMLButtonElement, disabled: boolean): void {
+    btn.disabled = disabled;
+    if (disabled) {
+      btn.setAttribute("aria-disabled", "true");
+    } else {
+      btn.removeAttribute("aria-disabled");
+    }
+  }
+
+  private setValidity(message: string): void {
+    this.hasValidationError = Boolean(message);
+    this.input.setCustomValidity(message);
+    if (message) {
+      this.input.setAttribute("aria-invalid", "true");
+    } else {
+      this.input.removeAttribute("aria-invalid");
+    }
+  }
+
   private clampDate(date: PlainDate): PlainDate {
     if (this.options.minDate && isBefore(date, this.options.minDate)) {
       return this.options.minDate;
@@ -738,48 +708,21 @@ export class DialogShell {
       });
     }
 
-    // Update bounded navigation buttons
-    if (this.options.minDate) {
-      const isAtOrBeforeMin =
-        year < this.options.minDate.year ||
-        (year === this.options.minDate.year && month <= this.options.minDate.month);
-      btnPrev.disabled = isAtOrBeforeMin;
-      if (isAtOrBeforeMin) {
-        btnPrev.setAttribute("aria-disabled", "true");
-      } else {
-        btnPrev.removeAttribute("aria-disabled");
-      }
-    } else {
-      btnPrev.disabled = false;
-      btnPrev.removeAttribute("aria-disabled");
-    }
-
-    if (this.options.maxDate) {
-      const isAtOrAfterMax =
-        year > this.options.maxDate.year ||
-        (year === this.options.maxDate.year && month >= this.options.maxDate.month);
-      btnNext.disabled = isAtOrAfterMax;
-      if (isAtOrAfterMax) {
-        btnNext.setAttribute("aria-disabled", "true");
-      } else {
-        btnNext.removeAttribute("aria-disabled");
-      }
-    } else {
-      btnNext.disabled = false;
-      btnNext.removeAttribute("aria-disabled");
-    }
-
-    // Update Today button bounded state
-    const todayDate = today(this.engine);
-    const isTodayOutOfRange =
-      (this.options.minDate && isBefore(todayDate, this.options.minDate)) ||
-      (this.options.maxDate && isAfter(todayDate, this.options.maxDate));
-    this.elements.btnToday.disabled = Boolean(isTodayOutOfRange);
-    if (isTodayOutOfRange) {
-      this.elements.btnToday.setAttribute("aria-disabled", "true");
-    } else {
-      this.elements.btnToday.removeAttribute("aria-disabled");
-    }
+    // Update bounded navigation and Today buttons
+    const { minDate, maxDate } = this.options;
+    this.setDisabled(
+      btnPrev,
+      Boolean(
+        minDate && (year < minDate.year || (year === minDate.year && month <= minDate.month)),
+      ),
+    );
+    this.setDisabled(
+      btnNext,
+      Boolean(
+        maxDate && (year > maxDate.year || (year === maxDate.year && month >= maxDate.month)),
+      ),
+    );
+    this.setDisabled(this.elements.btnToday, this.isOutOfRange(today(this.engine)));
   }
 
   private getMonthName(monthNumber: number): string {
