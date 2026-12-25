@@ -20,6 +20,9 @@ export default defineConfig({
       dts: true,
       clean: true,
       sourcemap: true,
+      css: {
+        minify: true,
+      },
     },
     {
       entry: ["src/index.ts"],
@@ -30,6 +33,10 @@ export default defineConfig({
       dts: false,
       clean: false,
       sourcemap: true,
+      minify: true,
+      css: {
+        minify: true,
+      },
       deps: {
         alwaysBundle: [/^@taarikh\/core/],
       },
