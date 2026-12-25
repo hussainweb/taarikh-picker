@@ -43,9 +43,10 @@ export default defineConfig({
       ".claude/**",
       ".codex/**",
       ".cursor/**",
+      ".serena/**",
     ],
   },
   lint: {
-    ignorePatterns: ["dist/**", "packages/*/dist/**", ".beads/**", ".agents/**"],
+    ignorePatterns: ["dist/**", "packages/*/dist/**", ".beads/**", ".agents/**", ".serena/**"],
   },
 });

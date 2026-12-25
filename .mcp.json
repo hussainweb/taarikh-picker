@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "fallow": {
+      "command": "npx",
+      "args": ["--no", "fallow-mcp"]
+    },
+    "serena": {
+      "command": "uvx",
+      "args": [
+        "-p",
+        "3.13",
+        "--from",
+        "serena-agent",
+        "serena",
+        "start-mcp-server",
+        "--context",
+        "claude-code",
+        "--project-from-cwd"
+      ]
+    }
+  }
+}
