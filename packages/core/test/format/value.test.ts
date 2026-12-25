@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { fatimidAstronomicalCalendar } from "../../src/engine/index.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type CalendarEngine, fatimidAstronomicalCalendar, today } from "../../src/engine/index.js";
 import { formatValue, parseValue } from "../../src/format/index.js";
 
 describe("formatValue", () => {
@@ -63,6 +63,26 @@ describe("formatValue", () => {
     const date = { year: 1445, month: 9, day: 1 };
     expect(formatValue(date, "D MMMM YYYY", customLabels)).toBe("1 Ramadanul Mubarak 1445");
     expect(formatValue(date, "D MMM YYYY", customLabels)).toBe("1 Ram 1445");
+  });
+
+  it("supports YY and lowercase yy 2-digit year tokens", () => {
+    expect(formatValue({ year: 1445, month: 9, day: 1 }, "DD/MM/YY")).toBe("01/09/45");
+    expect(formatValue({ year: 1445, month: 9, day: 1 }, "dd/mm/yy")).toBe("01/09/45");
+    expect(formatValue({ year: 1405, month: 9, day: 1 }, "YY-MM-DD")).toBe("05-09-01");
+    expect(formatValue({ year: 1400, month: 1, day: 1 }, "D MMM yy")).toBe("1 Moharram 00");
+    expect(formatValue({ year: 5, month: 2, day: 10 }, "DD-MM-YY")).toBe("10-02-05");
+    expect(formatValue({ year: 0, month: 1, day: 1 }, "YY")).toBe("00");
+    expect(formatValue({ year: -5, month: 2, day: 10 }, "YY")).toBe("05");
+    expect(formatValue({ year: -1445, month: 9, day: 1 }, "YY")).toBe("45");
+    // Ensure YYYY is still matched as a 4-digit year rather than two YY tokens
+    expect(formatValue({ year: 1445, month: 9, day: 1 }, "YYYY/YY")).toBe("1445/45");
+  });
+
+  it("does not corrupt single lowercase m or d in literal words", () => {
+    const date = { year: 1445, month: 9, day: 1 };
+    expect(formatValue(date, "day dd of month mm, yy")).toBe("day 01 of month 09, 45");
+    expect(formatValue(date, "dated dd-mm-yy")).toBe("dated 01-09-45");
+    expect(formatValue(date, "made D/M/YY")).toBe("made 1/9/45");
   });
 });
 
@@ -171,5 +191,182 @@ describe("parseValue", () => {
       const parsed = parseValue(formatted, "YYYY-MM-DD", fatimidAstronomicalCalendar);
       expect(parsed).toEqual(date);
     }
+  });
+
+  describe("YY / yy 2-digit year parsing", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function createFixedPivotEngine(fixedYear: number): CalendarEngine {
+      return {
+        id: `fixed-pivot-${fixedYear}`,
+        toJulianDay: (date) => fatimidAstronomicalCalendar.toJulianDay(date),
+        fromJulianDay: () => ({ year: fixedYear, month: 1, day: 1 }),
+        daysInMonth: (year, month) => fatimidAstronomicalCalendar.daysInMonth(year, month),
+        monthsInYear: (year) => fatimidAstronomicalCalendar.monthsInYear(year),
+      };
+    }
+
+    it("round-trips trailing yy and YY patterns", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+      const date = { year: 1445, month: 9, day: 1 };
+
+      for (const pattern of ["DD/MM/YY", "dd/mm/yy", "YY-MM-DD", "yy-mm-dd", "D MMM yy"]) {
+        const formatted = formatValue(date, pattern);
+        expect(parseValue(formatted, pattern, fatimidAstronomicalCalendar)).toEqual(date);
+      }
+    });
+
+    it("resolves 2-digit years across the rolling [today.year - 80, today.year + 20) window", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+      const pivotYear = today(fatimidAstronomicalCalendar).year;
+      const minYear = pivotYear - 80;
+      const maxInclusiveYear = pivotYear + 19;
+
+      const formatYY = (y: number): string => String(((y % 100) + 100) % 100).padStart(2, "0");
+
+      // Exact boundaries and anchor points
+      expect(
+        parseValue(`${formatYY(minYear)}-01-01`, "yy-mm-dd", fatimidAstronomicalCalendar),
+      ).toEqual({ year: minYear, month: 1, day: 1 });
+      expect(
+        parseValue(`${formatYY(minYear + 1)}-01-01`, "yy-mm-dd", fatimidAstronomicalCalendar),
+      ).toEqual({ year: minYear + 1, month: 1, day: 1 });
+      expect(
+        parseValue(`${formatYY(pivotYear)}-01-01`, "yy-mm-dd", fatimidAstronomicalCalendar),
+      ).toEqual({ year: pivotYear, month: 1, day: 1 });
+      expect(
+        parseValue(`${formatYY(maxInclusiveYear)}-01-01`, "yy-mm-dd", fatimidAstronomicalCalendar),
+      ).toEqual({ year: maxInclusiveYear, month: 1, day: 1 });
+
+      // Bijection over all 100 two-digit values 00..99
+      const resolvedYears = new Set<number>();
+      for (let yy = 0; yy < 100; yy++) {
+        const parsed = parseValue(
+          `01-01-${String(yy).padStart(2, "0")}`,
+          "dd-mm-yy",
+          fatimidAstronomicalCalendar,
+        );
+        expect(parsed).not.toBeNull();
+        if (parsed === null) {
+          throw new Error(`Expected parsed date for yy=${yy}`);
+        }
+        expect(parsed.year).toBeGreaterThanOrEqual(minYear);
+        expect(parsed.year).toBeLessThan(pivotYear + 20);
+        expect(((parsed.year % 100) + 100) % 100).toBe(yy);
+        resolvedYears.add(parsed.year);
+      }
+      expect(resolvedYears.size).toBe(100);
+    });
+
+    it("handles century-aligned and astronomical-year-zero pivot boundaries", () => {
+      // Pivot 1480 -> window [1400, 1500)
+      const engine1480 = createFixedPivotEngine(1480);
+      expect(parseValue("01/01/00", "DD/MM/YY", engine1480)).toEqual({
+        year: 1400,
+        month: 1,
+        day: 1,
+      });
+      expect(parseValue("01/01/80", "DD/MM/YY", engine1480)).toEqual({
+        year: 1480,
+        month: 1,
+        day: 1,
+      });
+      expect(parseValue("01/01/99", "DD/MM/YY", engine1480)).toEqual({
+        year: 1499,
+        month: 1,
+        day: 1,
+      });
+
+      // Pivot 50 -> window [-30, 70)
+      const engine50 = createFixedPivotEngine(50);
+      expect(parseValue("01/01/70", "DD/MM/YY", engine50)).toEqual({
+        year: -30,
+        month: 1,
+        day: 1,
+      });
+      expect(parseValue("01/01/00", "DD/MM/YY", engine50)).toEqual({
+        year: 0,
+        month: 1,
+        day: 1,
+      });
+      expect(parseValue("01/01/50", "DD/MM/YY", engine50)).toEqual({
+        year: 50,
+        month: 1,
+        day: 1,
+      });
+      expect(parseValue("01/01/69", "DD/MM/YY", engine50)).toEqual({
+        year: 69,
+        month: 1,
+        day: 1,
+      });
+    });
+
+    it("defaults to fatimidAstronomicalCalendar when no engine is passed and honors explicit engine", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+      const fatimidTodayYear = today(fatimidAstronomicalCalendar).year;
+
+      // Without engine, defaults to Fatimid Astronomical today.year
+      expect(parseValue("01/09/45", "DD/MM/YY")).toEqual({ year: 1445, month: 9, day: 1 });
+      expect(
+        parseValue(`01/09/${String(fatimidTodayYear % 100).padStart(2, "0")}`, "DD/MM/YY"),
+      ).toEqual({ year: fatimidTodayYear, month: 9, day: 1 });
+
+      // With an explicit engine reporting a different century, uses that engine's pivot
+      const engine2026 = createFixedPivotEngine(2026);
+      expect(parseValue("01/09/45", "DD/MM/YY", engine2026)).toEqual({
+        year: 2045,
+        month: 9,
+        day: 1,
+      });
+      expect(parseValue("01/09/46", "DD/MM/YY", engine2026)).toEqual({
+        year: 1946,
+        month: 9,
+        day: 1,
+      });
+    });
+
+    it("validates day bounds against the resolved year in the engine", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+
+      // 1445 is kabisa (month 12 has 30 days)
+      expect(parseValue("30-12-45", "DD-MM-YY", fatimidAstronomicalCalendar)).toEqual({
+        year: 1445,
+        month: 12,
+        day: 30,
+      });
+      // 1444 is non-kabisa (month 12 has 29 days)
+      expect(parseValue("30-12-44", "DD-MM-YY", fatimidAstronomicalCalendar)).toBeNull();
+    });
+
+    it("strictly rejects non-2-digit or non-ASCII YY inputs", () => {
+      expect(parseValue("01/09/5", "DD/MM/YY")).toBeNull();
+      expect(parseValue("01/09/1445", "DD/MM/YY")).toBeNull();
+      expect(parseValue("01/09/-45", "DD/MM/YY")).toBeNull();
+      expect(parseValue("01/09/٤٥", "DD/MM/YY")).toBeNull();
+    });
+
+    it("preserves single lowercase m and d literals when parsing", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+      const date = { year: 1445, month: 9, day: 1 };
+
+      expect(
+        parseValue("day 01 of month 09, 45", "day dd of month mm, yy", fatimidAstronomicalCalendar),
+      ).toEqual(date);
+      expect(parseValue("dated 01-09-45", "dated dd-mm-yy", fatimidAstronomicalCalendar)).toEqual(
+        date,
+      );
+      expect(parseValue("made 1/9/45", "made D/M/YY", fatimidAstronomicalCalendar)).toEqual(date);
+      // Mismatched literal text fails strictly
+      expect(
+        parseValue("xxx 01 of month 09, 45", "day dd of month mm, yy", fatimidAstronomicalCalendar),
+      ).toBeNull();
+    });
   });
 });
