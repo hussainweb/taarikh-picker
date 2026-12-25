@@ -1026,4 +1026,67 @@ describe("TaarikhPicker & createPicker API", () => {
     picker2.destroy();
     iframe.remove();
   });
+
+  it("flips above the input near the viewport bottom and falls back to center when neither side fits (tp-521)", () => {
+    const iframe = document.createElement("iframe");
+    iframe.style.width = "800px";
+    iframe.style.height = "800px";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument!;
+    for (const style of document.head.querySelectorAll("style, link[rel='stylesheet']")) {
+      doc.head.appendChild(style.cloneNode(true));
+    }
+    doc.body.style.margin = "0";
+    doc.body.style.height = "800px";
+    doc.body.style.position = "relative";
+
+    // 1. Input near the bottom: dialog must flip above without UA max-height cropping
+    const bottomWrap = doc.createElement("div");
+    bottomWrap.style.position = "absolute";
+    bottomWrap.style.top = "620px";
+    bottomWrap.style.left = "40px";
+    const bottomInput = doc.createElement("input");
+    bottomInput.type = "text";
+    bottomWrap.appendChild(bottomInput);
+    doc.body.appendChild(bottomWrap);
+
+    const bottomPicker = createPicker(bottomInput, {
+      initialDate: { year: 1448, month: 5, day: 9 },
+    });
+    bottomPicker.open();
+    const bottomEl = bottomPicker.getElements()!;
+    const bottomInRect = bottomInput.getBoundingClientRect();
+    const bottomDlgRect = bottomEl.dialog.getBoundingClientRect();
+
+    expect(bottomEl.dialog.scrollHeight).toBeLessThanOrEqual(bottomEl.dialog.clientHeight + 1);
+    expect(bottomDlgRect.top).toBeGreaterThanOrEqual(0);
+    expect(bottomDlgRect.bottom).toBeLessThanOrEqual(bottomInRect.top);
+    bottomPicker.destroy();
+
+    // 2. Input in the vertical middle (neither above nor below fits ~400px): falls back to center in view
+    const midWrap = doc.createElement("div");
+    midWrap.style.position = "absolute";
+    midWrap.style.top = "400px";
+    midWrap.style.left = "40px";
+    const midInput = doc.createElement("input");
+    midInput.type = "text";
+    midWrap.appendChild(midInput);
+    doc.body.appendChild(midWrap);
+
+    const midPicker = createPicker(midInput, {
+      initialDate: { year: 1448, month: 5, day: 9 },
+    });
+    midPicker.open();
+    const midEl = midPicker.getElements()!;
+    const midDlgRect = midEl.dialog.getBoundingClientRect();
+
+    expect(midEl.dialog.scrollHeight).toBeLessThanOrEqual(midEl.dialog.clientHeight + 1);
+    expect(midDlgRect.top).toBeGreaterThanOrEqual(0);
+    expect(midDlgRect.bottom).toBeLessThanOrEqual(800);
+    midPicker.destroy();
+
+    iframe.remove();
+  });
 });

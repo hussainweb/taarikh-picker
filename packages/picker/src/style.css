@@ -95,6 +95,13 @@
   block-size: 18px;
 }
 
+/* Centered last-resort fallback when neither below nor above fits the viewport */
+@position-try --tp-center {
+  position-area: none;
+  inset: 0;
+  margin: auto;
+}
+
 /* Calendar <dialog> shell */
 .tp-dialog {
   box-sizing: border-box;
@@ -111,11 +118,16 @@
   text-align: start;
   inline-size: var(--tp-dialog-width);
   max-inline-size: min(92vw, 360px);
-  overflow: hidden;
+  max-block-size: calc(100dvh - 16px);
+  overflow: auto;
 
   /* CSS Anchor Positioning standard properties */
   position-area: block-end span-inline-end;
-  position-try-fallbacks: flip-block, flip-inline;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline,
+    --tp-center;
 
   /* Discrete entrance transition */
   opacity: 0;
