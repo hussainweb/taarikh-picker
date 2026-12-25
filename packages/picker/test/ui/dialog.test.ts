@@ -213,6 +213,98 @@ describe("DialogShell - WAI-ARIA APG Date Picker Dialog", () => {
     expect(elements.btnPrev.disabled).toBe(false);
   });
 
+  it("clamps active day to [minDate, maxDate] when navigating with Prev/Next buttons", () => {
+    const minDate: PlainDate = { year: 1448, month: 2, day: 15 };
+    const maxDate: PlainDate = { year: 1448, month: 4, day: 10 };
+
+    // Start in month 3 on day 5 (before minDate.day = 15)
+    const shell = new DialogShell(input, {
+      initialDate: { year: 1448, month: 3, day: 5 },
+      minDate,
+      maxDate,
+    });
+    const elements = shell.getElements();
+    const gridTable = shell.getGrid().getElement();
+    shell.open();
+
+    // Clicking Prev moves to month 2 and clamps active day to minDate (15)
+    elements.btnPrev.click();
+    expect(shell.getVisibleDate()).toEqual(minDate);
+    expect(shell.getGrid().getFocusedDate()).toEqual(minDate);
+    const prevActiveBtn = gridTable.querySelector<HTMLButtonElement>('.tp-day-btn[tabindex="0"]');
+    expect(prevActiveBtn?.dataset.date).toBe("1448-02-15");
+    expect(prevActiveBtn?.hasAttribute("aria-disabled")).toBe(false);
+
+    // Move to month 3 on day 25 (after maxDate.day = 10)
+    shell.setVisibleDate({ year: 1448, month: 3, day: 25 }, 25);
+
+    // Clicking Next moves to month 4 and clamps active day to maxDate (10)
+    elements.btnNext.click();
+    expect(shell.getVisibleDate()).toEqual(maxDate);
+    expect(shell.getGrid().getFocusedDate()).toEqual(maxDate);
+    const nextActiveBtn = gridTable.querySelector<HTMLButtonElement>('.tp-day-btn[tabindex="0"]');
+    expect(nextActiveBtn?.dataset.date).toBe("1448-04-10");
+    expect(nextActiveBtn?.hasAttribute("aria-disabled")).toBe(false);
+
+    shell.close();
+  });
+
+  it("prevents keyboard navigation from crossing minDate/maxDate into missing year options", () => {
+    const minDate: PlainDate = { year: 1448, month: 2, day: 15 };
+    const maxDate: PlainDate = { year: 1448, month: 4, day: 10 };
+
+    const shell = new DialogShell(input, {
+      initialDate: { year: 1448, month: 2, day: 15 },
+      minDate,
+      maxDate,
+    });
+    const elements = shell.getElements();
+    const gridTable = shell.getGrid().getElement();
+    shell.open();
+
+    // Attempt Shift+PageUp, PageUp, ArrowLeft at minDate
+    for (const evt of [
+      { key: "PageUp", shiftKey: true },
+      { key: "PageUp" },
+      { key: "ArrowLeft" },
+    ]) {
+      gridTable.dispatchEvent(new KeyboardEvent("keydown", { ...evt, bubbles: true }));
+      expect(shell.getVisibleDate()).toEqual(minDate);
+      expect(shell.getGrid().getFocusedDate()).toEqual(minDate);
+      expect(elements.selectYear.value).toBe("1448");
+    }
+
+    // Move to maxDate and attempt Shift+PageDown, PageDown, ArrowRight
+    shell.setVisibleDate(maxDate, maxDate.day);
+    for (const evt of [
+      { key: "PageDown", shiftKey: true },
+      { key: "PageDown" },
+      { key: "ArrowRight" },
+    ]) {
+      gridTable.dispatchEvent(new KeyboardEvent("keydown", { ...evt, bubbles: true }));
+      expect(shell.getVisibleDate()).toEqual(maxDate);
+      expect(shell.getGrid().getFocusedDate()).toEqual(maxDate);
+      expect(elements.selectYear.value).toBe("1448");
+    }
+
+    // Stepping into a bounded month via PageUp/PageDown clamps the day
+    shell.setVisibleDate({ year: 1448, month: 3, day: 5 }, 5);
+    gridTable.dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true }));
+    expect(shell.getVisibleDate()).toEqual(minDate);
+    expect(shell.getGrid().getFocusedDate()).toEqual(minDate);
+    expect(elements.selectYear.value).toBe("1448");
+    expect(elements.selectMonth.value).toBe("2");
+
+    shell.setVisibleDate({ year: 1448, month: 3, day: 25 }, 25);
+    gridTable.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true }));
+    expect(shell.getVisibleDate()).toEqual(maxDate);
+    expect(shell.getGrid().getFocusedDate()).toEqual(maxDate);
+    expect(elements.selectYear.value).toBe("1448");
+    expect(elements.selectMonth.value).toBe("4");
+
+    shell.close();
+  });
+
   it("handles Today and Clear footer buttons", () => {
     const onToday = vi.fn();
     const onClear = vi.fn();

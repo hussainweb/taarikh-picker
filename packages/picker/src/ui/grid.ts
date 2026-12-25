@@ -367,6 +367,16 @@ export class MonthGrid {
     }
   }
 
+  private clampDate(date: PlainDate): PlainDate {
+    if (this.minDate && compareDates(date, this.minDate) < 0) {
+      return this.minDate;
+    }
+    if (this.maxDate && compareDates(date, this.maxDate) > 0) {
+      return this.maxDate;
+    }
+    return date;
+  }
+
   private selectDate(date: PlainDate): void {
     if (this.isDateDisabled(date)) {
       return;
@@ -505,6 +515,7 @@ export class MonthGrid {
         }
 
         if (targetDate) {
+          targetDate = this.clampDate(targetDate);
           if (
             targetDate.year === this.visibleDate.year &&
             targetDate.month === this.visibleDate.month

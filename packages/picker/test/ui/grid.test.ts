@@ -345,6 +345,92 @@ describe("MonthGrid - WAI-ARIA APG Date Picker Grid & WCAG 2.2 AA", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it("clamps all keyboard navigation keys to minDate and maxDate", () => {
+    const minDate: PlainDate = { year: 1448, month: 2, day: 10 };
+    const maxDate: PlainDate = { year: 1448, month: 4, day: 20 };
+    const onNavigate = vi.fn();
+
+    const grid = new MonthGrid({
+      calendarEngine: fatimidAstronomicalCalendar,
+      visibleDate: { year: 1448, month: 2, day: 12 },
+      minDate,
+      maxDate,
+      onNavigate,
+    });
+    container.appendChild(grid.getElement());
+    const table = grid.getElement();
+
+    // Lower bound checks: every backward key clamps to minDate without crossing months
+    const lowerCases: Array<{ startDay: number; init: KeyboardEventInit }> = [
+      { startDay: 10, init: { key: "ArrowLeft" } },
+      { startDay: 12, init: { key: "ArrowUp" } },
+      { startDay: 10, init: { key: "Home" } },
+      { startDay: 12, init: { key: "PageUp" } },
+      { startDay: 12, init: { key: "PageUp", shiftKey: true } },
+    ];
+    for (const { startDay, init } of lowerCases) {
+      grid.setVisibleDate({ year: 1448, month: 2, day: startDay }, startDay);
+      grid.focusActiveDay();
+      table.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true }));
+      expect(grid.getFocusedDate()).toEqual(minDate);
+      expect(onNavigate).not.toHaveBeenCalled();
+    }
+
+    // Upper bound checks: every forward key clamps to maxDate without crossing months
+    const upperCases: Array<{ startDay: number; init: KeyboardEventInit }> = [
+      { startDay: 20, init: { key: "ArrowRight" } },
+      { startDay: 18, init: { key: "ArrowDown" } },
+      { startDay: 20, init: { key: "End" } },
+      { startDay: 18, init: { key: "PageDown" } },
+      { startDay: 18, init: { key: "PageDown", shiftKey: true } },
+    ];
+    for (const { startDay, init } of upperCases) {
+      grid.setVisibleDate({ year: 1448, month: 4, day: startDay }, startDay);
+      grid.focusActiveDay();
+      table.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true }));
+      expect(grid.getFocusedDate()).toEqual(maxDate);
+      expect(onNavigate).not.toHaveBeenCalled();
+    }
+
+    // Cross-month navigation clamps day when landing in a bounded month
+    grid.setVisibleDate({ year: 1448, month: 3, day: 5 }, 5);
+    grid.focusActiveDay();
+    table.dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true }));
+    expect(onNavigate).toHaveBeenLastCalledWith(minDate);
+    expect(grid.getFocusedDate()).toEqual(minDate);
+
+    grid.setVisibleDate({ year: 1448, month: 3, day: 25 }, 25);
+    grid.focusActiveDay();
+    table.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true }));
+    expect(onNavigate).toHaveBeenLastCalledWith(maxDate);
+    expect(grid.getFocusedDate()).toEqual(maxDate);
+  });
+
+  it("clamps mirrored ArrowLeft/ArrowRight navigation to bounds in RTL mode", () => {
+    const minDate: PlainDate = { year: 1448, month: 2, day: 10 };
+    const maxDate: PlainDate = { year: 1448, month: 2, day: 10 };
+    const onNavigate = vi.fn();
+
+    const grid = new MonthGrid({
+      calendarEngine: fatimidAstronomicalCalendar,
+      visibleDate: minDate,
+      minDate,
+      maxDate,
+      isRtl: true,
+      onNavigate,
+    });
+    container.appendChild(grid.getElement());
+    const table = grid.getElement();
+    grid.focusActiveDay();
+
+    // In RTL, ArrowLeft is +1 day (clamped to maxDate) and ArrowRight is -1 day (clamped to minDate)
+    table.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(grid.getFocusedDate()).toEqual(maxDate);
+    table.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(grid.getFocusedDate()).toEqual(minDate);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
   it("meets WCAG 2.5.8 target size >= 24px for all day buttons", () => {
     const grid = new MonthGrid({
       calendarEngine: fatimidAstronomicalCalendar,

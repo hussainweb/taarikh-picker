@@ -571,26 +571,9 @@ export class DialogShell {
         const month = parseInt(selectMonth.value, 10);
         if (!Number.isNaN(month)) {
           const year = this.visibleDate.year;
-          let day = this.visibleDate.day;
-          const maxDays = this.engine.daysInMonth(year, month);
-          let minDay = 1;
-          let maxDay = maxDays;
-          if (
-            this.options.minDate &&
-            year === this.options.minDate.year &&
-            month === this.options.minDate.month
-          ) {
-            minDay = this.options.minDate.day;
-          }
-          if (
-            this.options.maxDate &&
-            year === this.options.maxDate.year &&
-            month === this.options.maxDate.month
-          ) {
-            maxDay = this.options.maxDate.day;
-          }
-          day = Math.max(minDay, Math.min(day, maxDay));
-          this.setVisibleDate({ year, month, day }, day);
+          const day = Math.min(this.visibleDate.day, this.engine.daysInMonth(year, month));
+          const target = this.clampDate({ year, month, day });
+          this.setVisibleDate(target, target.day);
         }
       },
       { signal },
@@ -602,38 +585,13 @@ export class DialogShell {
       () => {
         const year = parseInt(selectYear.value, 10);
         if (!Number.isNaN(year)) {
-          let month = this.visibleDate.month;
-          const monthsCount = this.engine.monthsInYear(year);
-          let minMonth = 1;
-          let maxMonth = monthsCount;
-          if (this.options.minDate && year === this.options.minDate.year) {
-            minMonth = this.options.minDate.month;
-          }
-          if (this.options.maxDate && year === this.options.maxDate.year) {
-            maxMonth = this.options.maxDate.month;
-          }
-          month = Math.max(minMonth, Math.min(month, maxMonth));
-
-          let day = this.visibleDate.day;
-          const maxDays = this.engine.daysInMonth(year, month);
-          let minDay = 1;
-          let maxDay = maxDays;
-          if (
-            this.options.minDate &&
-            year === this.options.minDate.year &&
-            month === this.options.minDate.month
-          ) {
-            minDay = this.options.minDate.day;
-          }
-          if (
-            this.options.maxDate &&
-            year === this.options.maxDate.year &&
-            month === this.options.maxDate.month
-          ) {
-            maxDay = this.options.maxDate.day;
-          }
-          day = Math.max(minDay, Math.min(day, maxDay));
-          this.setVisibleDate({ year, month, day }, day);
+          const { minDate, maxDate } = this.options;
+          const minMonth = minDate?.year === year ? minDate.month : 1;
+          const maxMonth = maxDate?.year === year ? maxDate.month : this.engine.monthsInYear(year);
+          const month = Math.max(minMonth, Math.min(this.visibleDate.month, maxMonth));
+          const day = Math.min(this.visibleDate.day, this.engine.daysInMonth(year, month));
+          const target = this.clampDate({ year, month, day });
+          this.setVisibleDate(target, target.day);
         }
       },
       { signal },
@@ -643,8 +601,7 @@ export class DialogShell {
     btnPrev.addEventListener(
       "click",
       () => {
-        const prev = addMonths(this.visibleDate, -1, this.engine);
-        this.setVisibleDate(prev);
+        this.navigateByMonth(-1);
       },
       { signal },
     );
@@ -653,8 +610,7 @@ export class DialogShell {
     btnNext.addEventListener(
       "click",
       () => {
-        const next = addMonths(this.visibleDate, 1, this.engine);
-        this.setVisibleDate(next);
+        this.navigateByMonth(1);
       },
       { signal },
     );
@@ -679,6 +635,34 @@ export class DialogShell {
       },
       { signal },
     );
+  }
+
+  private clampDate(date: PlainDate): PlainDate {
+    if (this.options.minDate && isBefore(date, this.options.minDate)) {
+      return this.options.minDate;
+    }
+    if (this.options.maxDate && isAfter(date, this.options.maxDate)) {
+      return this.options.maxDate;
+    }
+    return date;
+  }
+
+  private navigateByMonth(delta: number): void {
+    if (this.destroyed) {
+      return;
+    }
+    const next = this.clampDate(addMonths(this.visibleDate, delta, this.engine));
+    const isBoundedMonth =
+      (this.options.minDate !== undefined &&
+        next.year === this.options.minDate.year &&
+        next.month === this.options.minDate.month) ||
+      (this.options.maxDate !== undefined &&
+        next.year === this.options.maxDate.year &&
+        next.month === this.options.maxDate.month);
+    this.visibleDate = next;
+    this.updateVisibleDisplay();
+    this.grid.setVisibleDate(next, isBoundedMonth ? next.day : undefined);
+    this.options.onMonthChange?.(next);
   }
 
   private populateYearOptions(): void {
