@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import "../../src/style.css";
 import { DialogShell } from "../../src/ui/dialog.js";
 import { createPicker, TaarikhPicker } from "../../src/index.js";

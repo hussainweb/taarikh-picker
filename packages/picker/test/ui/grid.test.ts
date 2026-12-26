@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import "../../src/style.css";
 import { fatimidAstronomicalCalendar } from "@taarikh/core";
 import type { PlainDate } from "@taarikh/core";

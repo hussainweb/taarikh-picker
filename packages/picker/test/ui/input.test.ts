@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { DialogShell } from "../../src/ui/dialog.js";
 import type { PlainDate } from "@taarikh/core";
 import { fatimidAstronomicalCalendar, today } from "@taarikh/core";
