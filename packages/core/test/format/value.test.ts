@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { type CalendarEngine, fatimidAstronomicalCalendar, today } from "../../src/engine/index.js";
 import { formatValue, parseValue } from "../../src/format/index.js";
 
