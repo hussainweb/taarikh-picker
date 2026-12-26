@@ -43,6 +43,15 @@ For non-skill agents, treat the task map below as the local onboarding source: r
 
 ---
 
+## CSS Measurement (Project Wallace)
+
+When changing or auditing picker styles, measure before and after with `wallace-cli` (see the `wallace` skill):
+
+- **Shipped target stylesheet:** `dist/style.css` (compiled and minified by `npm run build:picker`, mirrored to root `dist/style.css` by `npm run build`).
+- **Source stylesheet:** `packages/picker/src/style.css` (useful alongside `dist/style.css` for source-level rule/token comparison).
+
+---
+
 ## Releases & Tagging
 
 Releases publish **both** npm packages ([`@taarikh/core`](packages/core) and [`@taarikh/picker`](packages/picker)) and the Packagist library (`hussainweb/taarikh-picker`).
