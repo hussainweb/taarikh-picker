@@ -1,6 +1,20 @@
 {
   "threshold": 5,
   "minTokens": 50,
-  "ignore": ["**/*.min.js", "**/*.min.css", "**/dist/**", "**/build/**"],
+  "ignore": [
+    "**/*.min.js",
+    "**/*.min.css",
+    "**/dist/**",
+    "**/build/**",
+    ".agents/**",
+    ".beads/**",
+    ".claude/**",
+    ".codex/**",
+    ".cursor/**",
+    ".fallow/**",
+    ".serena/**",
+    "package-lock.json",
+    "packages/*/README.md"
+  ],
   "reporters": ["console"]
 }
