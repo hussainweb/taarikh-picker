@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { addDays, fatimidAstronomicalCalendar } from "../../src/engine/index.js";
 
 describe("Fatimid Astronomical Calendar - Property-based Tests (tp-il8.2.4)", () => {
@@ -18,8 +18,8 @@ describe("Fatimid Astronomical Calendar - Property-based Tests (tp-il8.2.4)", ()
       });
     });
 
-  it("satisfies round-trip property: fromJulianDay(toJulianDay(date)) == date", () => {
-    fc.assert(
+  it("satisfies round-trip property: fromJulianDay(toJulianDay(date)) == date", async () => {
+    await fc.assert(
       fc.property(dateArbitrary, (date) => {
         const jdn = fatimidAstronomicalCalendar.toJulianDay(date);
         const roundTrip = fatimidAstronomicalCalendar.fromJulianDay(jdn);
@@ -29,11 +29,11 @@ describe("Fatimid Astronomical Calendar - Property-based Tests (tp-il8.2.4)", ()
     );
   });
 
-  it("satisfies JDN round-trip: toJulianDay(fromJulianDay(jdn)) == jdn", () => {
+  it("satisfies JDN round-trip: toJulianDay(fromJulianDay(jdn)) == jdn", async () => {
     const minJdn = fatimidAstronomicalCalendar.toJulianDay({ year: -3000, month: 1, day: 1 });
     const maxJdn = fatimidAstronomicalCalendar.toJulianDay({ year: 3000, month: 12, day: 29 });
 
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: minJdn, max: maxJdn }), (jdn) => {
         const date = fatimidAstronomicalCalendar.fromJulianDay(jdn);
         const roundTripJdn = fatimidAstronomicalCalendar.toJulianDay(date);
@@ -43,8 +43,8 @@ describe("Fatimid Astronomical Calendar - Property-based Tests (tp-il8.2.4)", ()
     );
   });
 
-  it("satisfies contiguity property: consecutive dates map to consecutive JDNs", () => {
-    fc.assert(
+  it("satisfies contiguity property: consecutive dates map to consecutive JDNs", async () => {
+    await fc.assert(
       fc.property(dateArbitrary, (date) => {
         const jdn = fatimidAstronomicalCalendar.toJulianDay(date);
         const nextDate = addDays(date, 1, fatimidAstronomicalCalendar);
@@ -59,8 +59,8 @@ describe("Fatimid Astronomical Calendar - Property-based Tests (tp-il8.2.4)", ()
     );
   });
 
-  it("satisfies year length property: sum of daysInMonth equals year length and JDN delta", () => {
-    fc.assert(
+  it("satisfies year length property: sum of daysInMonth equals year length and JDN delta", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -3000, max: 3000 }), (year) => {
         let sumDays = 0;
         for (let m = 1; m <= 12; m++) {
